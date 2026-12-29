@@ -761,6 +761,34 @@ impl<T: Transport> Client<T> {
         self.send(ev::LIVE_STOP, &Empty {})
     }
 
+    /// Stop the running brain task and Live session (UI Stop button / hotkey).
+    /// Sends `computer.input.nack` with `NackScope::Escape` so the brain cancels
+    /// `self.job`, closes `self.current`, and stops Live without permanently
+    /// locking this client (`self.stopped` stays false so the next request runs).
+    pub fn stop_task(&mut self) -> Result<(), String> {
+        self.b.audio.stop_mic();
+        self.b.audio.flush_voice();
+        let released = self.release_input();
+        self.wake = None;
+        self.awaiting_yield = None;
+        let cmd_ids: Vec<String> = self.queue.drain(..).map(|c| c.cmd_id).collect();
+        let at = self.now();
+        self.finished.extend(cmd_ids.iter().map(|id| CommandResult {
+            cmd_id: id.clone(),
+            ok: false,
+            at,
+            error: Some("bad_command: stopped by the user".into()),
+            observed: None,
+        }));
+        let nack = InputNack {
+            scope: NackScope::Escape,
+            cmd_ids,
+            released,
+        };
+        self.send(ev::INPUT_NACK, &nack)?;
+        self.send_results()
+    }
+
     pub fn begin_talk(&mut self) -> Result<(), String> {
         self.stopped = false;
         self.arbiter.kill.reset();
@@ -1771,6 +1799,7 @@ impl<T: Transport> Client<T> {
             ax_focus,
             frames_held,
             frames_held_since,
+            media: self.b.shell.media_state(),
         };
         self.send(ev::CLIENT_STATE, &state)
     }
@@ -1824,6 +1853,7 @@ impl<T: Transport> Client<T> {
             ax_focus,
             frames_held,
             frames_held_since,
+            media: self.b.shell.media_state(),
         };
         let coarse = ClientState {
             pointer: Point {
@@ -2121,5 +2151,37 @@ mod tests {
         );
         assert_eq!(r_off[0]["error"], json!("off_target_element"));
         assert_eq!(input_calls.borrow().len(), before);
+    }
+
+    #[test]
+    fn stop_task_sends_escape_nack_drains_queue_and_keeps_client_unlocked() {
+        use crate::fakes;
+        use crate::transport::{Incoming, mem_pair};
+
+        let (ct, mut st) = mem_pair();
+        let (backends, _) = fakes::backends(None);
+        let mut cfg = ClientConfig::new("voxis-windows/0.1");
+        cfg.mode = Mode::Drive;
+        let created = json!({"type": "session.created", "id": "b1", "session": "s1", "ts": 1.0, "data": {"session": "s1", "brain": "test"}});
+        st.send_text(created.to_string()).unwrap();
+        let mut c = Client::new(cfg, ct, backends);
+        c.start(Duration::from_secs(1)).unwrap();
+        let _ = st.recv(Duration::from_millis(50)); // consume session.create
+        let cmd: WireCommand = serde_json::from_value(json!({"cmd_id": "q1", "line": "wait 100"})).unwrap();
+        c.queue.push_back(cmd);
+        c.stop_task().unwrap();
+        assert!(!c.stopped());
+        assert!(c.queue.is_empty());
+
+        let mut got = Vec::new();
+        while let Ok(Some(Incoming::Text(s))) = st.recv(Duration::from_millis(50)) {
+            got.push(serde_json::from_str::<Value>(&s).unwrap());
+        }
+        let nack = got.iter().find(|v| v["type"] == json!(ev::INPUT_NACK)).expect("expected input.nack");
+        assert_eq!(nack["data"]["scope"], json!("escape"));
+        assert_eq!(nack["data"]["cmd_ids"], json!(["q1"]));
+        let res = got.iter().find(|v| v["type"] == json!(ev::COMMAND_RESULTS)).expect("expected command.results");
+        assert_eq!(res["data"]["results"][0]["cmd_id"], json!("q1"));
+        assert_eq!(res["data"]["results"][0]["ok"], json!(false));
     }
 }

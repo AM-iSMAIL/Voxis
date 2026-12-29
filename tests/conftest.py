@@ -63,6 +63,22 @@ def _acting_lock_per_test(tmp_path_factory: pytest.TempPathFactory, monkeypatch:
 
 
 @pytest.fixture(autouse=True)
+def _isolated_voxis_user_files(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """Keep tests from leaking utterances or watchlists into the user's real ~/.voxis files."""
+    from voxis import memory, nse_market, win_mouse
+
+    base = tmp_path_factory.mktemp("voxis-home")
+    mem_path = base / "memory.json"
+    conv_path = base / "conversations.jsonl"
+    nse_path = base / "nse-status.json"
+    mac_path = base / "macros.json"
+    monkeypatch.setattr(memory, "default_memory_path", lambda: mem_path)
+    monkeypatch.setattr(memory, "default_conversations_path", lambda: conv_path)
+    monkeypatch.setattr(nse_market, "default_status_path", lambda: nse_path)
+    monkeypatch.setattr(win_mouse, "default_macros_path", lambda: mac_path)
+
+
+@pytest.fixture(autouse=True)
 def _no_installed_voxis_app(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
     """`voxis doctor` looks for Voxis.app and its readiness.json: each test
     sees an empty home and no /Applications copy, never this computer's."""

@@ -237,7 +237,7 @@ GEMINI_GROUNDER_FALLBACKS = (
     "gemini-3-flash-preview",
     "gemini-4-hydrogen",
 )
-GROUNDER_ATTEMPT_TIMEOUT_S = 6.5
+GROUNDER_ATTEMPT_TIMEOUT_S = 4.0
 
 
 class ProviderGrounder:
@@ -274,8 +274,12 @@ class ProviderGrounder:
         healthy = [s for s in ordered if cooldowns.get(s, 0.0) <= mono]
         return healthy or [min(ordered, key=lambda s: cooldowns.get(s, 0.0))]
 
-    async def locate(self, target: str, frame: Frame) -> tuple[int, int] | None:
-        from ..commands import GRID, NORM1000, PIXELS, coordinate_space, grid_to_frame
+    async def _run_vision_prompt(
+        self, system: str, prompt: str, frame: Frame, *, max_tokens: int = 512
+    ) -> tuple[str, bool]:
+        """Run a vision prompt across fallback candidates with cooldown/timeout handling.
+        Returns (response_text, uses_norm1000_grid)."""
+        from ..commands import NORM1000, coordinate_space
         from ..providers import get_provider
 
         base_spec = getattr(self, "spec", "")
@@ -285,32 +289,22 @@ class ProviderGrounder:
         text = ""
         active_provider = self.provider
         grid = coordinate_space(active_provider) == NORM1000
+        msgs = [Message("system", system), Message("user", prompt)]
         for idx, cand_spec in enumerate(candidates):
             if cand_spec == base_spec:
                 active_provider = self.provider
             elif config is not None:
                 active_provider = get_provider(cand_spec, config)
             grid = coordinate_space(active_provider) == NORM1000
-            units = (
-                f"on a 0-{GRID} grid (0 0 top-left, {GRID} {GRID} bottom-right)"
-                if grid
-                else f"in screenshot pixels (the screenshot is {frame.width}x{frame.height})"
-            )
-            prompt = (
-                f"Click the center of: {target}.\n"
-                f'Reply with exactly one line `click X Y` {units}, or `say "not found"` if it is not visible.'
-            )
-            msgs = [
-                Message("system", "You are a GUI grounding model. Output one command line only."),
-                Message("user", prompt),
-            ]
             succeeded = False
-            for attempt in range(2):
+            # Fail over immediately when fallback models exist; only retry single-provider grounders.
+            max_attempts = 2 if len(candidates) == 1 else 1
+            for attempt in range(max_attempts):
                 text = ""
                 self.calls += 1
                 try:
                     async with asyncio.timeout(GROUNDER_ATTEMPT_TIMEOUT_S):
-                        async for chunk in active_provider.stream(msgs, images=[frame], max_tokens=512):
+                        async for chunk in active_provider.stream(msgs, images=[frame], max_tokens=max_tokens):
                             text += chunk
                     succeeded = True
                     break
@@ -327,7 +321,7 @@ class ProviderGrounder:
                         if idx + 1 < len(candidates):
                             break
                     delay = None if is_timeout else blip_delay(exc)
-                    if attempt == 0 and delay is not None and not (is_rate_or_load and idx + 1 < len(candidates)):
+                    if attempt + 1 < max_attempts and delay is not None and not (is_rate_or_load and idx + 1 < len(candidates)):
                         await asyncio.sleep(min(delay, 1.5))
                         continue
                     if idx + 1 < len(candidates) and (is_404 or is_rate_or_load):
@@ -344,6 +338,41 @@ class ProviderGrounder:
         t = getattr(active_provider, "timing", None)
         self.input_tokens += getattr(t, "input_tokens", 0) or 0
         self.output_tokens += getattr(t, "output_tokens", 0) or 0
+        return text, grid
+
+    async def verify(self, question: str, frame: Frame) -> tuple[bool | None, str]:
+        """Real-time vision yes/no verifier for `tool_check` when no remote decider is set."""
+        text, _ = await self._run_vision_prompt(
+            "You are a precise screen verifier. Answer with YES or NO first, then a brief reason (max 12 words).",
+            f"Looking only at this screenshot, answer: {question}",
+            frame,
+            max_tokens=512,
+        )
+        clean = " ".join((text or "").strip().split())
+        m = re.match(r"^(yes|no)\b[,:.\-\s]*(.*)$", clean, re.I)
+        if not m:
+            return None, clean[:120]
+        return m.group(1).lower() == "yes", (m.group(2).strip() or m.group(1).lower())[:120]
+
+    async def locate(self, target: str, frame: Frame) -> tuple[int, int] | None:
+        from ..commands import GRID, NORM1000, PIXELS, coordinate_space, grid_to_frame
+
+        grid = coordinate_space(self.provider) == NORM1000
+        units = (
+            f"on a 0-{GRID} grid (0 0 top-left, {GRID} {GRID} bottom-right)"
+            if grid
+            else f"in screenshot pixels (the screenshot is {frame.width}x{frame.height})"
+        )
+        prompt = (
+            f"Click the center of: {target}.\n"
+            f'Reply with exactly one line `click X Y` {units}, or `say "not found"` if it is not visible.'
+        )
+        text, grid = await self._run_vision_prompt(
+            "You are a GUI grounding model. Output one command line only.",
+            prompt,
+            frame,
+            max_tokens=512,
+        )
         space = NORM1000 if grid else PIXELS
         for p in parse_all(text, width=frame.width, height=frame.height, space=space):
             if isinstance(p, Command) and p.verb in POINTER and "x" in p.args:
@@ -373,7 +402,7 @@ class ProviderGrounder:
 
 
 AxQuery = Callable[[], Awaitable[list[dict] | None]]
-AX_POLL_S = 0.25
+AX_POLL_S = 0.12
 
 
 class Resolver:
@@ -475,7 +504,7 @@ class Resolver:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def find(self, target: str, *, wait_s: float = 0.15) -> Found | None:
+    async def find(self, target: str, *, wait_s: float = 0.08) -> Found | None:
         """AX first (retrying briefly: the element may be about to appear),
         then the grounder."""
         t0 = time.perf_counter()
@@ -512,15 +541,15 @@ class Resolver:
                 self.stats["miss"] += 1
                 return None
             try:
-                async with asyncio.timeout(18):
+                async with asyncio.timeout(8.0):
                     pt = await self.grounder.locate(target, frame)
             except Exception as exc:
                 why = next_step(exc) or str(exc) or (
                     "timed out waiting for vision grounder" if isinstance(exc, TimeoutError) else type(exc).__name__
                 )
                 low = f"{exc} {why}".lower()
-                if any(tok in low for tok in ("429", "quota", "resource_exhausted", "rate limit", "exceeded")):
-                    self._grounder_cooldown_until = time.monotonic() + 20.0
+                if any(tok in low for tok in ("429", "503", "quota", "resource_exhausted", "rate limit", "exceeded", "high demand")):
+                    self._grounder_cooldown_until = time.monotonic() + 30.0
                 self.last_error = f"grounding failed ({self.grounder.name}): {why[:180]}"
                 print(f"grounding failed ({self.grounder.name}) for {target!r}: {why[:180]}", file=sys.stderr, flush=True)
                 pt = None

@@ -64,10 +64,13 @@ class GeminiLiveBackend:
         api_key: str | None,
         base_url: str = DEFAULT_BASE_URL,
         silence_ms: int | None = 300,
+        prefix_padding_ms: int | None = 280,
         proactive_video: bool = False,
         thinking_level: str | None = None,
-        media_resolution: str | None = "MEDIA_RESOLUTION_LOW",
-        start_of_speech_sensitivity: str | None = "START_SENSITIVITY_LOW",
+        media_resolution: str | None = "MEDIA_RESOLUTION_MEDIUM",
+        start_of_speech_sensitivity: str | None = "START_SENSITIVITY_HIGH",
+        compression_trigger_tokens: int | None = 128_000,
+        compression_target_tokens: int | None = 64_000,
     ):
         if not api_key:
             raise ProviderError("no Gemini API key (set GEMINI_API_KEY)")
@@ -78,10 +81,13 @@ class GeminiLiveBackend:
         self.config = LiveSessionConfig(
             input_audio_transcription=True,
             silence_duration_ms=silence_ms,
+            prefix_padding_ms=prefix_padding_ms,
             proactive_video=proactive_video,
             thinking_level=thinking_level,
             media_resolution=media_resolution,
             start_of_speech_sensitivity=start_of_speech_sensitivity,
+            compression_trigger_tokens=compression_trigger_tokens,
+            compression_target_tokens=compression_target_tokens,
             max_reconnects=1_000_000,
         )
         self.session: GeminiLiveSession | None = None
@@ -158,8 +164,8 @@ class GeminiLiveBackend:
             sc = msg.get("serverContent")
             if isinstance(sc, dict):
                 tx = sc.get("inputTranscription")
-                if isinstance(tx, dict) and tx.get("text"):
-                    yield LiveEvent("transcript_in", text=tx["text"], final=bool(tx.get("finished")))
+                if isinstance(tx, dict) and (tx.get("text") or tx.get("finished")):
+                    yield LiveEvent("transcript_in", text=tx.get("text") or "", final=bool(tx.get("finished")))
                 # Text riding on the interrupted message is the tail of the
                 # reply just cut off. LiveAgent clears its reply on
                 # "interrupted", so yielding that tail after it would open the
@@ -167,6 +173,8 @@ class GeminiLiveBackend:
                 interrupted = bool(sc.get("interrupted"))
                 if interrupted:
                     yield LiveEvent("interrupted")
+                out = sc.get("outputTranscription")
+                has_out_tx = isinstance(out, dict) and bool(out.get("text"))
                 turn = sc.get("modelTurn")
                 if isinstance(turn, dict):
                     for part in turn.get("parts") or []:
@@ -175,10 +183,9 @@ class GeminiLiveBackend:
                         inline = part.get("inlineData")
                         if isinstance(inline, dict) and inline.get("data"):
                             yield LiveEvent("audio_out", audio=base64.b64decode(inline["data"]))
-                        if part.get("text") and not interrupted:
+                        if part.get("text") and not interrupted and not has_out_tx:
                             yield LiveEvent("transcript_out", text=part["text"])
-                out = sc.get("outputTranscription")
-                if isinstance(out, dict) and out.get("text") and not interrupted:
+                if has_out_tx and not interrupted:
                     yield LiveEvent("transcript_out", text=out["text"])
                 if sc.get("turnComplete") and sc.get("interactionStatus") != "IN_PROGRESS":
                     yield LiveEvent("turn_complete")

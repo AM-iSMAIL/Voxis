@@ -12,8 +12,8 @@ use voxis_client_core::backend::AudioBackend;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY};
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, DEVICE_STATE_ACTIVE,
-    IAudioCaptureClient, IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator,
-    WAVE_FORMAT_PCM, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
+    IAudioCaptureClient, IAudioClient, IAudioRenderClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
+    WAVE_FORMAT_PCM, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eCommunications, eConsole, eRender,
 };
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
 use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
@@ -187,125 +187,188 @@ impl CaptureShared {
     }
 }
 
+type CaptureStream = (IAudioClient, IAudioCaptureClient, PcmFormat, HANDLE, String);
+
 fn run_capture_thread(shared: Arc<CaptureShared>, ready_tx: std::sync::mpsc::Sender<Result<(), String>>) {
     let _com = ComScope::enter_mta();
-    let init = unsafe { init_wasapi_capture(&shared) };
-    let (audio_client, capture_client, fmt, event_handle) = match init {
-        Ok(tuple) => {
-            if let Ok(mut g) = shared.event.lock() {
-                *g = Some(OwnedHandle(tuple.3));
+    unsafe {
+        let mut init = init_wasapi_capture(&shared);
+        let (mut audio_client, mut capture_client, mut fmt, mut event_handle, mut active_id) = match init.take() {
+            Some(Ok(tuple)) => {
+                if let Ok(mut g) = shared.event.lock() {
+                    *g = Some(OwnedHandle(tuple.3));
+                }
+                let _ = ready_tx.send(Ok(()));
+                tuple
             }
-            let _ = ready_tx.send(Ok(()));
-            tuple
-        }
-        Err(e) => {
-            let _ = ready_tx.send(Err(e));
-            return;
-        }
-    };
+            Some(Err(e)) => {
+                let _ = ready_tx.send(Err(e));
+                return;
+            }
+            None => return,
+        };
 
-    let started = Instant::now();
-    let mut watchdog = MicStallWatchdog::default();
-    watchdog.start(0.0);
-    let mut chunker = PcmChunker::default();
-    let mut phase = 0.0f64;
-    let align = fmt.block_align();
+        let started = Instant::now();
+        let mut watchdog = MicStallWatchdog::default();
+        watchdog.start(0.0);
+        let mut chunker = PcmChunker::default();
+        let mut phase = 0.0f64;
+        let mut last_dev_check = Instant::now();
+        let mut align = fmt.block_align();
 
-    while !shared.stop.load(Ordering::SeqCst) {
-        // SAFETY: event_handle belongs to shared.event and stays alive until shared drops.
-        unsafe {
+        while !shared.stop.load(Ordering::SeqCst) {
             WaitForSingleObject(event_handle, 50);
-        }
-        if shared.stop.load(Ordering::SeqCst) {
-            break;
-        }
-        let now_s = started.elapsed().as_secs_f64();
-        let mut got_packet = false;
-        loop {
-            let next_frames = unsafe { capture_client.GetNextPacketSize() }.unwrap_or(0);
-            if next_frames == 0 {
+            if shared.stop.load(Ordering::SeqCst) {
                 break;
             }
-            let mut data_ptr: *mut u8 = std::ptr::null_mut();
-            let mut num_frames = 0u32;
-            let mut flags = 0u32;
-            let res = unsafe {
-                capture_client.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
-            };
-            if res.is_err() {
-                break;
-            }
-            if num_frames > 0 && align > 0 {
-                got_packet = true;
-                let byte_len = num_frames as usize * align;
-                let samples = if (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0 || data_ptr.is_null() {
-                    let silence = vec![0u8; byte_len];
-                    audio_pcm::resample_to_24k_mono(&silence, fmt, &mut phase)
-                } else {
-                    // SAFETY: GetBuffer guarantees byte_len readable bytes until ReleaseBuffer.
-                    let slice = unsafe { std::slice::from_raw_parts(data_ptr, byte_len) };
-                    audio_pcm::resample_to_24k_mono(slice, fmt, &mut phase)
-                };
-                if !samples.is_empty() {
-                    let lvl = audio_pcm::rms_level(&samples) as f32;
-                    shared.level_bits.store(lvl.to_bits(), Ordering::Relaxed);
-                    if let Some(ext) = &shared.shared_level_bits {
-                        ext.store(lvl.to_bits(), Ordering::Relaxed);
+            let now_s = started.elapsed().as_secs_f64();
+            let mut got_packet = false;
+            let mut device_lost = false;
+            loop {
+                let next_frames = match capture_client.GetNextPacketSize() {
+                    Ok(n) => n,
+                    Err(_) => {
+                        device_lost = true;
+                        break;
                     }
-                    let emitted = chunker.push_samples(&samples);
-                    if !emitted.is_empty()
-                        && let Ok(mut q) = shared.chunks.lock()
-                    {
-                        for chunk in emitted {
-                            if q.len() >= MAX_CAPTURE_CHUNKS {
-                                q.pop_front();
+                };
+                if next_frames == 0 {
+                    break;
+                }
+                let mut data_ptr: *mut u8 = std::ptr::null_mut();
+                let mut num_frames = 0u32;
+                let mut flags = 0u32;
+                let res = capture_client.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None);
+                if res.is_err() {
+                    device_lost = true;
+                    break;
+                }
+                if num_frames > 0 && align > 0 {
+                    got_packet = true;
+                    let byte_len = num_frames as usize * align;
+                    let samples = if (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0 || data_ptr.is_null() {
+                        let silence = vec![0u8; byte_len];
+                        audio_pcm::resample_to_24k_mono(&silence, fmt, &mut phase)
+                    } else {
+                        let slice = std::slice::from_raw_parts(data_ptr, byte_len);
+                        audio_pcm::resample_to_24k_mono(slice, fmt, &mut phase)
+                    };
+                    if !samples.is_empty() {
+                        let lvl = audio_pcm::rms_level(&samples) as f32;
+                        shared.level_bits.store(lvl.to_bits(), Ordering::Relaxed);
+                        if let Some(ext) = &shared.shared_level_bits {
+                            ext.store(lvl.to_bits(), Ordering::Relaxed);
+                        }
+                        let emitted = chunker.push_samples(&samples);
+                        if !emitted.is_empty()
+                            && let Ok(mut q) = shared.chunks.lock()
+                        {
+                            for chunk in emitted {
+                                if q.len() >= MAX_CAPTURE_CHUNKS {
+                                    q.pop_front();
+                                }
+                                q.push_back(chunk);
                             }
-                            q.push_back(chunk);
                         }
                     }
                 }
+                if capture_client.ReleaseBuffer(num_frames).is_err() {
+                    device_lost = true;
+                    break;
+                }
             }
-            unsafe {
-                let _ = capture_client.ReleaseBuffer(num_frames);
-            }
-        }
-        let status = if got_packet {
-            watchdog.on_pcm(now_s).unwrap_or(StallStatus::Healthy)
-        } else {
-            watchdog.check(now_s)
-        };
-        if let Ok(mut st) = shared.stall.lock() {
-            *st = status;
-        }
-    }
 
-    if let Some(tail) = chunker.flush()
-        && tail.len() >= 2
-        && let Ok(mut q) = shared.chunks.lock()
-    {
-        let even = tail.len() & !1;
-        if even > 0 {
-            q.push_back(tail[..even].to_vec());
+            // Re-open capture automatically if the headset connects/disconnects or invalidates the stream.
+            if !device_lost && last_dev_check.elapsed() >= Duration::from_millis(1200) {
+                last_dev_check = Instant::now();
+                if let Some(cur_id) = default_endpoint_id(eCapture)
+                    && cur_id != active_id
+                {
+                    eprintln!("wasapi capture default changed; switching to new endpoint");
+                    device_lost = true;
+                }
+            }
+            if device_lost {
+                let _ = audio_client.Stop();
+                if let Ok(mut g) = shared.event.lock() {
+                    *g = None;
+                }
+                std::thread::sleep(Duration::from_millis(150));
+                if let Some(Ok(tuple)) = init_wasapi_capture(&shared) {
+                    audio_client = tuple.0;
+                    capture_client = tuple.1;
+                    fmt = tuple.2;
+                    event_handle = tuple.3;
+                    active_id = tuple.4;
+                    align = fmt.block_align();
+                    phase = 0.0;
+                    if let Ok(mut g) = shared.event.lock() {
+                        *g = Some(OwnedHandle(event_handle));
+                    }
+                    last_dev_check = Instant::now();
+                } else {
+                    break;
+                }
+                continue;
+            }
+
+            let status = if got_packet {
+                watchdog.on_pcm(now_s).unwrap_or(StallStatus::Healthy)
+            } else {
+                watchdog.check(now_s)
+            };
+            if let Ok(mut st) = shared.stall.lock() {
+                *st = status;
+            }
         }
-    }
-    unsafe {
+
+        if let Some(tail) = chunker.flush()
+            && tail.len() >= 2
+            && let Ok(mut q) = shared.chunks.lock()
+        {
+            let even = tail.len() & !1;
+            if even > 0 {
+                q.push_back(tail[..even].to_vec());
+            }
+        }
         let _ = audio_client.Stop();
-    }
-    if let Ok(mut g) = shared.event.lock() {
-        *g = None;
+        if let Ok(mut g) = shared.event.lock() {
+            *g = None;
+        }
     }
 }
 
-unsafe fn init_wasapi_capture(
-    _shared: &CaptureShared,
-) -> Result<(IAudioClient, IAudioCaptureClient, PcmFormat, HANDLE), String> {
-    // SAFETY: COM initialized on capture thread.
-    unsafe {
+unsafe fn get_preferred_endpoint(enumerator: &IMMDeviceEnumerator, flow: windows::Win32::Media::Audio::EDataFlow) -> Result<(IMMDevice, String), String> {
+    // Prefer eCommunications so Bluetooth/USB headsets route voice in & out automatically;
+    // falls back to eConsole when no separate communications headset is active.
+    let device = unsafe {
+        enumerator
+            .GetDefaultAudioEndpoint(flow, eCommunications)
+            .or_else(|_| enumerator.GetDefaultAudioEndpoint(flow, eConsole))
+    }
+    .map_err(|e| format!("audio endpoint unavailable: {e}"))?;
+    let id = unsafe { device.GetId() }
+        .ok()
+        .and_then(|p| {
+            let s = unsafe { p.to_string() }.ok();
+            unsafe { CoTaskMemFree(Some(p.0.cast())) };
+            s
+        })
+        .unwrap_or_default();
+    Ok((device, id))
+}
+
+unsafe fn default_endpoint_id(flow: windows::Win32::Media::Audio::EDataFlow) -> Option<String> {
+    let enumerator: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.ok()?;
+    unsafe { get_preferred_endpoint(&enumerator, flow) }.ok().map(|(_, id)| id)
+}
+
+unsafe fn init_wasapi_capture(_shared: &CaptureShared) -> Option<Result<CaptureStream, String>> {
+    Some((|| unsafe {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
                 .map_err(|e| format!("microphone unavailable: enumerator: {e}"))?;
-        let device = enumerator
-            .GetDefaultAudioEndpoint(eCapture, eConsole)
+        let (device, id) = get_preferred_endpoint(&enumerator, eCapture)
             .map_err(|e| format!("microphone unavailable: {e}"))?;
         let audio_client: IAudioClient = device
             .Activate(CLSCTX_ALL, None)
@@ -346,49 +409,91 @@ unsafe fn init_wasapi_capture(
             let _ = CloseHandle(ev);
             return Err(format!("microphone unavailable: start: {e}"));
         }
-        Ok((audio_client, capture_client, fmt, ev))
-    }
+        Ok((audio_client, capture_client, fmt, ev, id))
+    })())
 }
 
-const PREBUFFER_BYTES: usize = (TARGET_SAMPLE_RATE as usize) * 2 * 60 / 1000; // 60ms jitter buffer
-const PREBUFFER_MAX_WAIT: Duration = Duration::from_millis(50);
-const ECHO_TAIL_MS: u64 = 420;
-const MIC_NOISE_PEAK_THRESHOLD: i16 = 120;
-const MIC_SPEECH_HOLD_MS: u64 = 650;
+const PREBUFFER_BYTES: usize = (TARGET_SAMPLE_RATE as usize) * 2 * 40 / 1000; // 40ms jitter buffer
+const PREBUFFER_MAX_WAIT: Duration = Duration::from_millis(30);
+const ECHO_TAIL_MS: u64 = 240;
+const MIC_OPEN_PEAK_THRESHOLD: i16 = 85;
+const MIC_OPEN_RMS_THRESHOLD: i32 = 48;
+const MIC_SPEECH_HOLD_MS: u64 = 850;
+const MIC_PREROLL_CHUNKS: usize = 5; // 5 x 40ms = 200ms pre-roll preserves soft word onsets
 
-fn pcm16_peak(pcm: &[u8]) -> i16 {
+fn pcm16_peak_and_rms(pcm: &[u8]) -> (i16, i32) {
     let mut peak: i32 = 0;
+    let mut sum_sq: u64 = 0;
+    let mut count: u64 = 0;
     for pair in pcm.chunks_exact(2) {
-        let s = (i16::from_le_bytes([pair[0], pair[1]]) as i32).abs();
-        if s > peak {
-            peak = s;
+        let s = i16::from_le_bytes([pair[0], pair[1]]) as i32;
+        let a = s.abs();
+        if a > peak {
+            peak = a;
         }
+        sum_sq += (a as u64) * (a as u64);
+        count += 1;
     }
-    peak.min(i16::MAX as i32) as i16
+    let rms = sum_sq
+        .checked_div(count)
+        .map_or(0, |mean| (mean as f64).sqrt() as i32);
+    (peak.min(i16::MAX as i32) as i16, rms)
 }
 
-/// Gate outgoing WASAPI mic PCM against two laptop-speaker problems:
+/// Gate outgoing WASAPI mic PCM against two laptop-speaker problems while
+/// preserving soft leading consonants ("c", "s", "f", "p", "t") via a 200 ms
+/// pre-roll ring buffer:
 /// 1) Acoustic feedback while Voxis's own voice renderer/SAPI is speaking (+ echo tail);
-/// 2) Idle room hum/fan flutter when quiet after speech hangover expires.
-fn gate_live_mic_pcm(pcm: &mut [u8], echo_active: bool, speech_hold_until: &mut Option<Instant>, now: Instant) -> bool {
-    if pcm.is_empty() {
-        return false;
+/// 2) Steady idle room hum/fan flutter when quiet after speech hangover expires.
+#[derive(Default)]
+struct MicGate {
+    hold_until: Option<Instant>,
+    preroll: VecDeque<Vec<u8>>,
+}
+
+impl MicGate {
+    fn process_chunks(&mut self, chunks: Vec<Vec<u8>>, echo_active: bool, now: Instant) -> (Vec<u8>, bool) {
+        if chunks.is_empty() {
+            return (Vec::new(), false);
+        }
+        let mut out = Vec::with_capacity(chunks.iter().map(Vec::len).sum());
+        let mut any_open = false;
+        for chunk in chunks {
+            if chunk.is_empty() {
+                continue;
+            }
+            if echo_active {
+                self.hold_until = None;
+                self.preroll.clear();
+                out.extend(std::iter::repeat_n(0u8, chunk.len()));
+                continue;
+            }
+            let (peak, rms) = pcm16_peak_and_rms(&chunk);
+            let voiced = peak >= MIC_OPEN_PEAK_THRESHOLD || rms >= MIC_OPEN_RMS_THRESHOLD;
+            if voiced {
+                if self.hold_until.is_none() {
+                    // Flush 200 ms pre-roll right ahead of the trigger chunk so word starts are never clipped.
+                    while let Some(pre) = self.preroll.pop_front() {
+                        out.extend_from_slice(&pre);
+                    }
+                }
+                self.hold_until = Some(now + Duration::from_millis(MIC_SPEECH_HOLD_MS));
+                out.extend_from_slice(&chunk);
+                any_open = true;
+            } else if self.hold_until.is_some_and(|until| now < until) {
+                out.extend_from_slice(&chunk);
+                any_open = true;
+            } else {
+                self.hold_until = None;
+                while self.preroll.len() >= MIC_PREROLL_CHUNKS {
+                    self.preroll.pop_front();
+                }
+                self.preroll.push_back(chunk.clone());
+                out.extend(std::iter::repeat_n(0u8, chunk.len()));
+            }
+        }
+        (out, any_open)
     }
-    if echo_active {
-        pcm.fill(0);
-        *speech_hold_until = None;
-        return false;
-    }
-    if pcm16_peak(pcm) >= MIC_NOISE_PEAK_THRESHOLD {
-        *speech_hold_until = Some(now + Duration::from_millis(MIC_SPEECH_HOLD_MS));
-        return true;
-    }
-    if speech_hold_until.is_some_and(|until| now < until) {
-        return true;
-    }
-    pcm.fill(0);
-    *speech_hold_until = None;
-    false
 }
 
 struct RenderShared {
@@ -396,6 +501,7 @@ struct RenderShared {
     wake: Condvar,
     flush_gen: AtomicU64,
     shutdown: AtomicBool,
+    render_alive: AtomicBool,
     first_enqueue: Mutex<Option<Instant>>,
     last_output_at: Mutex<Option<Instant>>,
 }
@@ -407,6 +513,7 @@ impl RenderShared {
             wake: Condvar::new(),
             flush_gen: AtomicU64::new(0),
             shutdown: AtomicBool::new(false),
+            render_alive: AtomicBool::new(false),
             first_enqueue: Mutex::new(None),
             last_output_at: Mutex::new(None),
         }
@@ -478,8 +585,12 @@ impl VoiceRenderer {
         let Ok(mut guard) = self.thread.lock() else {
             return;
         };
-        if guard.is_some() {
-            return;
+        if let Some(h) = guard.take() {
+            if !h.is_finished() {
+                *guard = Some(h);
+                return;
+            }
+            let _ = h.join();
         }
         let shared = self.shared.clone();
         if let Ok(handle) = std::thread::Builder::new()
@@ -513,6 +624,9 @@ impl VoiceRenderer {
     }
 
     fn is_echo_active(&self) -> bool {
+        if !self.shared.render_alive.load(Ordering::Relaxed) {
+            return false;
+        }
         if let Ok(q) = self.shared.queue.lock()
             && !q.is_empty()
         {
@@ -555,20 +669,71 @@ impl Drop for VoiceRenderer {
 
 fn run_render_thread(shared: Arc<RenderShared>) {
     let _com = ComScope::enter_mta();
-    let Ok((audio_client, render_client, fmt, buf_frames)) = (unsafe { init_wasapi_render() }) else {
-        return;
-    };
+    let mut last_dev_check = Instant::now();
+    let mut device_state = unsafe { init_wasapi_render() }.ok();
+    if let Some((_, _, fmt, _, _)) = &device_state
+        && (fmt.block_align() == 0 || fmt.sample_rate == 0)
+    {
+        device_state = None;
+    }
+    if device_state.is_none() {
+        eprintln!("wasapi render init failed; will retry on next audio chunk");
+    }
+    shared.render_alive.store(device_state.is_some(), Ordering::Relaxed);
     let mut last_flush = shared.flush_gen.load(Ordering::SeqCst);
     let mut phase = 0.0f64;
     let mut prev_sample = 0.0f64;
     let mut has_prev = false;
     let mut priming = true;
-    let align = fmt.block_align();
-    if align == 0 || fmt.sample_rate == 0 {
-        return;
-    }
 
     while !shared.shutdown.load(Ordering::SeqCst) {
+        if device_state.is_none() {
+            match unsafe { init_wasapi_render() } {
+                Ok(dev) if dev.2.block_align() > 0 && dev.2.sample_rate > 0 => {
+                    device_state = Some(dev);
+                    last_dev_check = Instant::now();
+                    phase = 0.0;
+                    prev_sample = 0.0;
+                    has_prev = false;
+                    priming = true;
+                    shared.render_alive.store(true, Ordering::Relaxed);
+                }
+                _ => {
+                    shared.render_alive.store(false, Ordering::Relaxed);
+                    // Wait briefly before retrying device re-open (e.g. Bluetooth A2DP/HFP switch).
+                    std::thread::sleep(Duration::from_millis(150));
+                    if let Ok(mut q) = shared.queue.lock()
+                        && q.len() > MAX_RENDER_BYTES / 2
+                    {
+                        q.clear();
+                    }
+                    continue;
+                }
+            }
+        }
+        if last_dev_check.elapsed() >= Duration::from_millis(1200) {
+            last_dev_check = Instant::now();
+            if let Some((_, _, _, _, ref cur_id)) = device_state
+                && let Some(want_id) = unsafe { default_endpoint_id(eRender) }
+                && want_id != *cur_id
+            {
+                eprintln!("wasapi render default changed; switching to new endpoint");
+                if let Some((old_client, _, _, _, _)) = device_state.take() {
+                    unsafe {
+                        let _ = old_client.Stop();
+                    }
+                }
+                shared.render_alive.store(false, Ordering::Relaxed);
+                continue;
+            }
+        }
+        let Some((audio_client, render_client, fmt, buf_frames, _)) = device_state.as_ref() else {
+            continue;
+        };
+        let fmt = *fmt;
+        let buf_frames = *buf_frames;
+        let align = fmt.block_align();
+
         let cur_flush = shared.flush_gen.load(Ordering::SeqCst);
         if cur_flush != last_flush {
             last_flush = cur_flush;
@@ -579,9 +744,14 @@ fn run_render_thread(shared: Arc<RenderShared>) {
             unsafe {
                 let _ = audio_client.Stop();
                 let _ = audio_client.Reset();
-                let _ = audio_client.Start();
+                if audio_client.Start().is_err() {
+                    device_state = None;
+                    shared.render_alive.store(false, Ordering::Relaxed);
+                    continue;
+                }
             }
         }
+        let mut device_lost = false;
         let chunk = {
             let Ok(mut q) = shared.queue.lock() else {
                 break;
@@ -610,7 +780,12 @@ fn run_render_thread(shared: Arc<RenderShared>) {
                 }
                 priming = false;
             }
-            let padding = unsafe { audio_client.GetCurrentPadding() }.unwrap_or(buf_frames);
+            let Ok(padding) = (unsafe { audio_client.GetCurrentPadding() }) else {
+                drop(q);
+                device_state = None;
+                shared.render_alive.store(false, Ordering::Relaxed);
+                continue;
+            };
             let avail_out = buf_frames.saturating_sub(padding);
             if avail_out == 0 {
                 drop(q);
@@ -646,15 +821,18 @@ fn run_render_thread(shared: Arc<RenderShared>) {
             if shared.flush_gen.load(Ordering::SeqCst) != last_flush {
                 break;
             }
-            let padding = unsafe { audio_client.GetCurrentPadding() }.unwrap_or(buf_frames);
+            let Ok(padding) = (unsafe { audio_client.GetCurrentPadding() }) else {
+                device_lost = true;
+                break;
+            };
             let avail = buf_frames.saturating_sub(padding) as usize;
             if avail == 0 {
                 std::thread::sleep(Duration::from_millis(4));
                 continue;
             }
             let write_frames = avail.min(total_frames - offset);
-            let ptr = unsafe { render_client.GetBuffer(write_frames as u32) };
-            let Ok(ptr) = ptr else {
+            let Ok(ptr) = (unsafe { render_client.GetBuffer(write_frames as u32) }) else {
+                device_lost = true;
                 break;
             };
             let bytes_to_copy = write_frames * align;
@@ -662,25 +840,37 @@ fn run_render_thread(shared: Arc<RenderShared>) {
             // SAFETY: WASAPI GetBuffer grants exclusive write access to bytes_to_copy bytes.
             unsafe {
                 std::ptr::copy_nonoverlapping(rendered[src_start..].as_ptr(), ptr, bytes_to_copy);
-                let _ = render_client.ReleaseBuffer(write_frames as u32, 0);
+                if render_client.ReleaseBuffer(write_frames as u32, 0).is_err() {
+                    device_lost = true;
+                    break;
+                }
             }
             shared.touch_output();
             offset += write_frames;
         }
+        if device_lost {
+            eprintln!("wasapi render device invalidated; re-initializing default endpoint");
+            unsafe {
+                let _ = audio_client.Stop();
+            }
+            device_state = None;
+            shared.render_alive.store(false, Ordering::Relaxed);
+        }
     }
-    unsafe {
-        let _ = audio_client.Stop();
+    shared.render_alive.store(false, Ordering::Relaxed);
+    if let Some((audio_client, _, _, _, _)) = device_state {
+        unsafe {
+            let _ = audio_client.Stop();
+        }
     }
 }
 
-unsafe fn init_wasapi_render() -> Result<(IAudioClient, IAudioRenderClient, PcmFormat, u32), String> {
+unsafe fn init_wasapi_render() -> Result<(IAudioClient, IAudioRenderClient, PcmFormat, u32, String), String> {
     // SAFETY: COM initialized on render thread.
     unsafe {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| format!("render: {e}"))?;
-        let device = enumerator
-            .GetDefaultAudioEndpoint(eRender, eConsole)
-            .map_err(|e| format!("render device: {e}"))?;
+        let (device, id) = get_preferred_endpoint(&enumerator, eRender).map_err(|e| format!("render device: {e}"))?;
         let audio_client: IAudioClient = device
             .Activate(CLSCTX_ALL, None)
             .map_err(|e| format!("render activate: {e}"))?;
@@ -699,7 +889,7 @@ unsafe fn init_wasapi_render() -> Result<(IAudioClient, IAudioRenderClient, PcmF
             .GetService()
             .map_err(|e| format!("render service: {e}"))?;
         audio_client.Start().map_err(|e| format!("render start: {e}"))?;
-        Ok((audio_client, render_client, fmt, buf_frames))
+        Ok((audio_client, render_client, fmt, buf_frames, id))
     }
 }
 
@@ -713,7 +903,7 @@ pub struct WinAudio {
     renderer: Arc<VoiceRenderer>,
     speech: Arc<WinSpeech>,
     shared_level_bits: Option<Arc<AtomicU32>>,
-    mic_hold_until: Option<Instant>,
+    mic_gate: MicGate,
 }
 
 impl Default for WinAudio {
@@ -740,7 +930,7 @@ impl WinAudio {
             renderer,
             speech,
             shared_level_bits: None,
-            mic_hold_until: None,
+            mic_gate: MicGate::default(),
         }
     }
 
@@ -754,7 +944,7 @@ impl WinAudio {
             renderer,
             speech,
             shared_level_bits: Some(shared_level_bits),
-            mic_hold_until: None,
+            mic_gate: MicGate::default(),
         }
     }
 
@@ -824,13 +1014,14 @@ impl AudioBackend for WinAudio {
         let Ok(mut q) = active.shared.chunks.lock() else {
             return Vec::new();
         };
-        let total: usize = q.iter().map(Vec::len).sum();
-        let mut out = Vec::with_capacity(total);
+        let mut chunks = Vec::with_capacity(q.len());
         while let Some(chunk) = q.pop_front() {
-            out.extend_from_slice(&chunk);
+            chunks.push(chunk);
         }
+        drop(q);
         let echo_active = self.renderer.is_echo_active() || self.speech.is_speaking();
-        if !gate_live_mic_pcm(&mut out, echo_active, &mut self.mic_hold_until, Instant::now()) {
+        let (out, open) = self.mic_gate.process_chunks(chunks, echo_active, Instant::now());
+        if !open {
             active.shared.level_bits.store(0.0f32.to_bits(), Ordering::Relaxed);
             if let Some(ext) = &active.shared.shared_level_bits {
                 ext.store(0.0f32.to_bits(), Ordering::Relaxed);
@@ -888,27 +1079,35 @@ mod tests {
     }
 
     #[test]
-    fn mic_gate_suppresses_speaker_echo_and_quiet_hum_while_keeping_speech_tail() {
-        let mut hold = None;
+    fn mic_gate_flushes_preroll_preserves_speech_tail_and_suppresses_echo() {
+        let mut gate = MicGate::default();
         let t0 = Instant::now();
-        // Low ambient noise (peak 40 < 120) is zeroed when idle.
-        let mut quiet = [40i16, -35].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
-        assert!(!gate_live_mic_pcm(&mut quiet, false, &mut hold, t0));
-        assert!(quiet.iter().all(|&b| b == 0));
+        // Low ambient noise (peak 40 < 85) outputs zero bytes while buffered in pre-roll.
+        let onset = [40i16, -35].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let (out1, open1) = gate.process_chunks(vec![onset.clone()], false, t0);
+        assert!(!open1);
+        assert_eq!(out1, vec![0; 4]);
 
-        // Real speech passes and opens the 650 ms holdover tail.
-        let mut speech = [900i16, -800].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
-        assert!(gate_live_mic_pcm(&mut speech, false, &mut hold, t0 + Duration::from_millis(50)));
-        assert_ne!(speech, vec![0; 4]);
+        // Real speech opens the gate and flushes the saved pre-roll onset right before it.
+        let speech = [900i16, -800].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let (out2, open2) = gate.process_chunks(vec![speech.clone()], false, t0 + Duration::from_millis(50));
+        assert!(open2);
+        let mut expected = onset.clone();
+        expected.extend_from_slice(&speech);
+        assert_eq!(out2, expected);
 
-        // Brief pause (< 650 ms) passes cleanly so end-of-speech VAD triggers.
-        let mut tail = [20i16, -15].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
-        assert!(gate_live_mic_pcm(&mut tail, false, &mut hold, t0 + Duration::from_millis(200)));
+        // Brief pause (< 850 ms) passes cleanly so end-of-speech VAD triggers smoothly.
+        let tail = [20i16, -15].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let (out3, open3) = gate.process_chunks(vec![tail.clone()], false, t0 + Duration::from_millis(400));
+        assert!(open3);
+        assert_eq!(out3, tail);
 
-        // Speaker echo ALWAYS zeroes and clears holdover.
-        let mut loud_echo = [8000i16, -8000].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
-        assert!(!gate_live_mic_pcm(&mut loud_echo, true, &mut hold, t0 + Duration::from_millis(250)));
-        assert!(loud_echo.iter().all(|&b| b == 0));
-        assert!(hold.is_none());
+        // Speaker echo ALWAYS zeroes and clears both holdover and pre-roll.
+        let loud_echo = [8000i16, -8000].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let (out4, open4) = gate.process_chunks(vec![loud_echo], true, t0 + Duration::from_millis(450));
+        assert!(!open4);
+        assert_eq!(out4, vec![0; 4]);
+        assert!(gate.hold_until.is_none());
+        assert!(gate.preroll.is_empty());
     }
 }

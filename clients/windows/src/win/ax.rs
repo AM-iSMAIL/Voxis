@@ -27,9 +27,9 @@ use windows::Win32::UI::Accessibility::{
     UIA_AriaPropertiesPropertyId, UIA_AutomationIdPropertyId, UIA_BoundingRectanglePropertyId, UIA_ClassNamePropertyId,
     UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId, UIA_FullDescriptionPropertyId, UIA_HelpTextPropertyId,
     UIA_InvokePatternId, UIA_IsDialogPropertyId, UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId,
-    UIA_IsPasswordPropertyId, UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId, UIA_PROPERTY_ID,
-    UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TextPatternId, UIA_TogglePatternId, UIA_ValuePatternId,
-    UIA_WindowIsModalPropertyId,
+    UIA_IsPasswordPropertyId, UIA_IsTogglePatternAvailablePropertyId, UIA_LegacyIAccessiblePatternId,
+    UIA_NamePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TextPatternId,
+    UIA_TogglePatternId, UIA_ToggleToggleStatePropertyId, UIA_ValuePatternId, UIA_WindowIsModalPropertyId,
 };
 use windows::core::BSTR;
 
@@ -53,6 +53,8 @@ const _: () = {
     assert!(UIA_FullDescriptionPropertyId.0 == property::FULL_DESCRIPTION);
     assert!(UIA_IsDialogPropertyId.0 == property::IS_DIALOG);
     assert!(UIA_IsOffscreenPropertyId.0 == property::IS_OFFSCREEN);
+    assert!(UIA_IsTogglePatternAvailablePropertyId.0 == property::IS_TOGGLE_AVAILABLE);
+    assert!(UIA_ToggleToggleStatePropertyId.0 == property::TOGGLE_STATE);
 };
 
 /// Bounds of one read, so a huge app cannot stall the session.
@@ -72,6 +74,14 @@ unsafe fn cached_bool(e: &IUIAutomationElement, id: i32) -> bool {
         .ok()
         .and_then(|v| bool::try_from(&v).ok())
         .unwrap_or(false)
+}
+
+/// A cached i32 property; None when not cached, not supported or not an integer.
+unsafe fn cached_i32(e: &IUIAutomationElement, id: i32) -> Option<i32> {
+    // SAFETY: a cached read on an element from this thread's UIA client.
+    unsafe { e.GetCachedPropertyValue(UIA_PROPERTY_ID(id)) }
+        .ok()
+        .and_then(|v| i32::try_from(&v).ok())
 }
 
 /// A cached string property; empty when not cached, not supported or not a BSTR.
@@ -209,6 +219,18 @@ impl WinAx {
                 && let Ok(v) = p.CurrentValue()
             {
                 out.value = Some(uia::clip_value(&v.to_string()));
+            }
+            // Pure cached reads: zero extra cross-process COM RPCs per node.
+            if cached_bool(e, property::IS_TOGGLE_AVAILABLE) {
+                out.patterns.toggle = true;
+                if out.value.is_none() {
+                    out.value = match cached_i32(e, property::TOGGLE_STATE) {
+                        Some(1) => Some("on".into()),
+                        Some(0) => Some("off".into()),
+                        Some(2) => Some("mixed".into()),
+                        _ => None,
+                    };
+                }
             }
             if depth < MAX_DEPTH
                 && self.store.len() < MAX_NODES

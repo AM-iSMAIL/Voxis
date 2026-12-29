@@ -79,6 +79,9 @@ const NAMED: &[(&str, u16)] = &[
     ("mute", 0xAD),
     ("volumedown", 0xAE),
     ("volumeup", 0xAF),
+    ("nexttrack", 0xB0),
+    ("prevtrack", 0xB1),
+    ("playpause", 0xB3),
 ];
 
 const EXTENDED: &[&str] = &[
@@ -99,6 +102,9 @@ const EXTENDED: &[&str] = &[
     "mute",
     "volumedown",
     "volumeup",
+    "nexttrack",
+    "prevtrack",
+    "playpause",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,8 +135,8 @@ pub fn virtual_key(key: &str) -> Result<Vk, String> {
 }
 
 /// The virtual keys of [`EXTENDED`], for messages built from a code.
-pub const EXTENDED_VKS: [u16; 16] = [
-    0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E, 0x5B, 0x5C, 0xA3, 0xA5, 0xAD, 0xAE, 0xAF,
+pub const EXTENDED_VKS: [u16; 19] = [
+    0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E, 0x5B, 0x5C, 0xA3, 0xA5, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3,
 ];
 
 pub fn is_extended(key: &str) -> bool {

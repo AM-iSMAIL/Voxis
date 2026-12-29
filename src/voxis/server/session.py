@@ -426,8 +426,8 @@ class Session:
         self.guard_refresh = None
         self.guard_stopped = False
         # The user's local memory (recent tasks, stated preferences), sent by
-        # the app with memory.set. Held in this session only, never written
-        # here; it reaches only the planner prompt.
+        # the app with memory.set. Only the planner prompt receives this string;
+        # when non-empty, user-started task turns are appended to conversations.jsonl.
         self.memory = ""
         self.user_tasks = set()  # task ids the user started in the app (origin "user")
         self.routines = {}  # supplied by this client only, never read from another session
@@ -1181,6 +1181,21 @@ class Session:
         self._history.append((self.clock.now(), self.mode, t.title[:300], outcome[:400], t.id in self.user_tasks))
         del self._history[:-TASK_HISTORY]
 
+    async def _record_conversation(self, user_text: str, agent_text: str) -> None:
+        from ..memory import MemoryStore
+
+        def _write() -> None:
+            store = MemoryStore()
+            sid = str(getattr(self, "id", None) or "session")
+            store.record_turn("user", user_text, session_id=sid)
+            if agent_text:
+                store.record_turn("agent", agent_text, session_id=sid)
+
+        try:
+            await asyncio.to_thread(_write)
+        except Exception:
+            pass
+
     def turn_busy(self):
         """True while a planner task or a Live `act` owns the single turn."""
         return self.stopping or self.acting or (self.job is not None and not self.job.done())
@@ -1355,8 +1370,11 @@ class Session:
                     self.planning = None
             if b.cfg.guide:
                 shown = "; ".join(b.confirmed)
-                self.guide_history.append((t.title[:300], shown[:600] or "(nothing)"))
+                guide_out = shown[:600] or "(nothing)"
+                self.guide_history.append((t.title[:300], guide_out))
                 del self.guide_history[:-GUIDE_HISTORY]
+                if self.memory and t.id in self.user_tasks:
+                    await self._record_conversation(t.title, shown or result.summary or "")
             else:
                 said = " ".join(b.said[-2:])
                 outcome = result.summary or said or result.status
@@ -1367,6 +1385,8 @@ class Session:
                         else f"not finished ({result.status})"
                     )
                 self.remember(t, outcome)
+                if self.memory and t.id in self.user_tasks:
+                    await self._record_conversation(t.title, outcome)
             # "asked": the model put a question to the user (spoken as a say
             # line); the user answers with a new request. Not a failure.
             if result.status in ("done", "asked"):
@@ -1773,6 +1793,9 @@ class Session:
                 self.stopped.add(self.current)
                 self.tasks.done(self.current)
                 self.current = None
+            elif (orphan := self.tasks.active()) is not None:
+                self.stopped.add(orphan.id)
+                self.tasks.done(orphan.id)
         finally:
             # Never leave the session busy for good, even when the caller is
             # cancelled while waiting.

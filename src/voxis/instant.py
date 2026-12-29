@@ -73,6 +73,15 @@ _PAGE_KEY = re.compile(r"^page\s+(up|down)$", re.I)
 _ANOTHER_PAGE = re.compile(r"^(?:another|one\s+more|next)\s+(?:full\s+)?(?:page|screen)$|^another(?:\s+one)?$", re.I)
 _TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$", re.I)
 _ZOOM = re.compile(r"^zoom\s+(in|out)$", re.I)
+_MEDIA = re.compile(
+    r"^(?P<mute>mute|unmute|toggle\s+mute)"
+    r"|(?P<vol_up>volume\s+up|turn\s+(?:it\s+|the\s+volume\s+)?up|louder)"
+    r"|(?P<vol_down>volume\s+down|turn\s+(?:it\s+|the\s+volume\s+)?down|quieter)"
+    r"|(?P<playpause>pause(?:\s+(?:the\s+)?(?:music|video|song|media|playback))?|resume(?:\s+(?:the\s+)?(?:music|video|song|media|playback))?|play\s*/?\s*pause)"
+    r"|(?P<next>next\s+(?:track|song|video))"
+    r"|(?P<prev>(?:previous|prev)\s+(?:track|song|video))$",
+    re.I,
+)
 _CLICK = re.compile(r"^(?:(double|right)[\s-]+)?click(?:\s+(?:here|there|it|that))?$", re.I)
 # Common app shortcuts, English and Spanish, by exact phrasing only: anything
 # longer ("find Jev on this page", "go back to the inbox") goes to the model.
@@ -265,6 +274,17 @@ def match(
                 # bar" must not become `open "find bar"`.
                 return None
             return Intent("press", keys=_shortcut_keys(m.lastgroup, platform))
+        mm = _MEDIA.fullmatch(low)
+        if mm and mm.lastgroup:
+            media_key = {
+                "mute": "mute",
+                "vol_up": "volumeup",
+                "vol_down": "volumedown",
+                "playpause": "playpause",
+                "next": "nexttrack",
+                "prev": "prevtrack",
+            }[mm.lastgroup]
+            return Intent("press", keys=(media_key,))
 
     if verb == "type" and rest:
         q = _quoted(rest)

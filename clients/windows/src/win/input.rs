@@ -335,6 +335,22 @@ fn check_ctrl_w_burst(
     Ok((front_pid, now))
 }
 
+fn wait_foreground_stable() -> HWND {
+    // Fast path: return immediately with 0 ms sleep when a real window already has focus.
+    // Only poll briefly when Windows is mid-transition (foreground HWND is null).
+    for step in 0..5 {
+        // SAFETY: plain read of current foreground window.
+        let h = unsafe { GetForegroundWindow() };
+        if !h.0.is_null() {
+            return h;
+        }
+        if step < 4 {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    HWND::default()
+}
+
 fn is_desktop_shell_class(cls: &str) -> bool {
     cls.eq_ignore_ascii_case("Progman")
         || cls.eq_ignore_ascii_case("WorkerW")
@@ -403,12 +419,19 @@ impl WinInput {
             )?;
         } else {
             // FullScreen Drive: never send clicks, scrolls, or keystrokes onto Voxis itself.
-            let front = unsafe { GetForegroundWindow() };
+            let alt_f4 = is_alt_f4(events);
+            let ctrl_w = is_ctrl_w(events);
+            let front = if alt_f4 || ctrl_w {
+                wait_foreground_stable()
+            } else {
+                // SAFETY: plain read of foreground window.
+                unsafe { GetForegroundWindow() }
+            };
             let desktop_front = is_desktop_hwnd(front);
-            if is_alt_f4(events) && desktop_front {
+            if alt_f4 && desktop_front {
                 return Err("refused: desktop is focused (Alt+F4 would open Shut Down Windows)".into());
             }
-            if is_ctrl_w(events) {
+            if ctrl_w {
                 let mut front_pid = 0u32;
                 if !front.0.is_null() {
                     // SAFETY: plain query of owning process id for an existing HWND.

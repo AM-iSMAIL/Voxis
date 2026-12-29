@@ -178,6 +178,7 @@ fn client_payloads_fit_the_spec() {
             ),
             frames_held: Some("secure_field".into()),
             frames_held_since: Some(1.25),
+            media: Some("playing: Demo Track".into()),
         },
     );
     let me = TargetBinding { pid: 1, start_time: 2 };

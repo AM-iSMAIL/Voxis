@@ -137,7 +137,7 @@ def test_windows_live_prompt_includes_open_and_fast_defaults():
     assert "ctrl+l" in prompt
     cfg = Config()
     assert cfg.grounder == "gemini:gemini-3-flash-preview"
-    assert cfg.live_silence_ms == 260
+    assert cfg.live_silence_ms == 300
     assert cfg.app_response_timeout_s == 0.55
 
 
@@ -163,7 +163,7 @@ def test_resolver_default_wait_falls_through_before_old_1500ms_spin():
     asyncio.run(run())
 
 
-def test_live_audio_suppresses_echo_and_uses_low_start_sensitivity():
+def test_live_audio_suppresses_echo_and_uses_high_start_sensitivity_with_preroll():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from voxis.clock import SessionClock
@@ -171,9 +171,12 @@ def test_live_audio_suppresses_echo_and_uses_low_start_sensitivity():
     from voxis.live.gemini import GeminiLiveBackend
     from voxis.providers.gemini_live import build_setup_message
 
-    b = GeminiLiveBackend("gemini-4-live", api_key="k", silence_ms=260)
+    b = GeminiLiveBackend("gemini-4-live", api_key="k", silence_ms=300)
     setup = build_setup_message("gemini-4-live", b.config)
-    assert setup["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["startOfSpeechSensitivity"] == "START_SENSITIVITY_LOW"
+    aad = setup["setup"]["realtimeInputConfig"]["automaticActivityDetection"]
+    assert aad["startOfSpeechSensitivity"] == "START_SENSITIVITY_HIGH"
+    assert aad["prefixPaddingMs"] == 280
+    assert aad["silenceDurationMs"] == 300
 
     sent: list[bytes] = []
 

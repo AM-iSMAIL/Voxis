@@ -97,7 +97,7 @@ class LiveBackend(Protocol):
 
 
 def resample_pcm16(pcm: bytes, src: int, dst: int) -> bytes:
-    """Linear resample of mono PCM16LE. Cheap and good enough for speech."""
+    """Linear resample of mono PCM16LE with a 5-tap anti-aliasing low-pass when downsampling."""
     if src == dst or not pcm:
         return pcm
     import array
@@ -105,6 +105,14 @@ def resample_pcm16(pcm: bytes, src: int, dst: int) -> bytes:
     a = array.array("h")
     a.frombytes(pcm[: len(pcm) // 2 * 2])
     n = len(a)
+    if n == 0:
+        return b""
+    if dst < src and n >= 5:
+        # Binomial [1, 4, 6, 4, 1]/16 FIR damps sibilant energy above Nyquist before decimation.
+        filt = array.array("h", a)
+        for i in range(2, n - 2):
+            filt[i] = (a[i - 2] + 4 * a[i - 1] + 6 * a[i] + 4 * a[i + 1] + a[i + 2]) >> 4
+        a = filt
     m = max(1, int(n * dst / src))
     out = array.array("h", bytes(2 * m))
     ratio = src / dst

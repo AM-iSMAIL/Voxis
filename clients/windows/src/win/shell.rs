@@ -667,6 +667,10 @@ impl ShellBackend for WinShell {
         Some((pid, stem.chars().take(MAX_PATH as usize).collect()))
     }
 
+    fn media_state(&mut self) -> Option<String> {
+        super::media::current_media_state()
+    }
+
     fn frontmost_bundle(&mut self) -> Option<String> {
         let (_, path) = foreground_image()?;
         let file = path.rsplit(['\\', '/']).next().unwrap_or(&path);

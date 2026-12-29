@@ -131,6 +131,10 @@ pub mod property {
     pub const IS_OFFSCREEN: i32 = 30022;
     /// WindowPattern.IsModal.
     pub const WINDOW_IS_MODAL: i32 = 30077;
+    /// UIA_IsTogglePatternAvailablePropertyId (cached bool, zero extra RPCs).
+    pub const IS_TOGGLE_AVAILABLE: i32 = 30041;
+    /// UIA_ToggleToggleStatePropertyId (0=Off, 1=On, 2=Indeterminate).
+    pub const TOGGLE_STATE: i32 = 30086;
     /// UIA_AriaPropertiesPropertyId (placeholder, role, etc. in browsers/WinUI).
     pub const ARIA_PROPERTIES: i32 = 30102;
     /// UIA_FullDescriptionPropertyId (accessible description / tooltip fallback).
@@ -155,7 +159,13 @@ pub mod property {
     pub const DIALOG: [i32; 3] = [CLASS_NAME, WINDOW_IS_MODAL, IS_DIALOG];
 
     /// Extra metadata cached opportunistically if supported by the OS.
-    pub const EXTRA: [i32; 3] = [ARIA_PROPERTIES, FULL_DESCRIPTION, IS_OFFSCREEN];
+    pub const EXTRA: [i32; 5] = [
+        ARIA_PROPERTIES,
+        FULL_DESCRIPTION,
+        IS_OFFSCREEN,
+        IS_TOGGLE_AVAILABLE,
+        TOGGLE_STATE,
+    ];
 }
 
 /// Extract a single key from a UIA `AriaProperties` string (e.g. `"placeholder=Search;role=dialog"`).
@@ -311,13 +321,35 @@ fn help_of(e: &UiaElement) -> Option<String> {
 /// node carries the app instance it belongs to and the core can drop nodes
 /// of any other process.
 pub fn to_ax(e: &UiaElement, start_time: &dyn Fn(u32) -> Option<u64>) -> AxNode {
+    let base_role = role_for_with_aria(e.control_type, &e.class_name, &e.automation_id, &e.aria_properties);
+    let role = if e.patterns.toggle && matches!(base_role, "group" | "pane") {
+        "checkbox"
+    } else {
+        base_role
+    };
+    let value = if e.is_password {
+        None
+    } else if e.value.is_some() {
+        e.value.clone()
+    } else if role == "checkbox" {
+        parse_aria_property(&e.aria_properties, "checked")
+            .or_else(|| parse_aria_property(&e.aria_properties, "pressed"))
+            .and_then(|v| match v.to_ascii_lowercase().as_str() {
+                "true" => Some("on".into()),
+                "false" => Some("off".into()),
+                "mixed" => Some("mixed".into()),
+                _ => None,
+            })
+    } else {
+        None
+    };
     AxNode {
-        role: role_for_with_aria(e.control_type, &e.class_name, &e.automation_id, &e.aria_properties).to_string(),
+        role: role.to_string(),
         title: non_empty(&e.name),
         label: non_empty(&e.help_text),
         placeholder: placeholder_of(e),
         id: non_empty(&e.automation_id),
-        value: if e.is_password { None } else { e.value.clone() },
+        value,
         enabled: e.is_enabled,
         secure: e.is_password,
         owner: start_time(e.process_id).map(|start_time| TargetBinding {
@@ -699,8 +731,10 @@ pub fn plan_act(e: &UiaElement, action: &AxAction, current: Option<&str>, backgr
         }
     }
     let field = matches!(role_name, "field" | "combobox" | "document");
+    let toggle_first = p.toggle && (matches!(role_name, "checkbox" | "switch") || matches!(e.control_type, control::CUSTOM | control::GROUP));
     Ok(match action {
         AxAction::Focus => UiaAct::Focus,
+        AxAction::Press if toggle_first => UiaAct::Toggle,
         AxAction::Press if p.invoke => UiaAct::Invoke,
         AxAction::Press if p.toggle => UiaAct::Toggle,
         AxAction::Press if p.selection_item => UiaAct::Select,
@@ -943,7 +977,23 @@ mod tests {
             ..Default::default()
         };
         check.patterns.toggle = true;
+        check.patterns.invoke = true;
         assert_eq!(plan_act(&check, &AxAction::Press, None, false).unwrap(), UiaAct::Toggle);
+        let custom_switch = UiaElement {
+            control_type: control::CUSTOM,
+            name: "Bluetooth".into(),
+            aria_properties: "checked=true".into(),
+            patterns: Patterns {
+                toggle: true,
+                invoke: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(plan_act(&custom_switch, &AxAction::Press, None, false).unwrap(), UiaAct::Toggle);
+        let node = to_ax(&custom_switch, &|_| Some(1));
+        assert_eq!(node.role, "checkbox");
+        assert_eq!(node.value.as_deref(), Some("on"));
         let text = UiaElement {
             control_type: control::TEXT,
             ..Default::default()

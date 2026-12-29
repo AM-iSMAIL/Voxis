@@ -134,6 +134,10 @@ pub trait ShellBackend {
     fn frontmost_app(&mut self) -> Option<(u32, String)> {
         None
     }
+    /// Current OS media playback state (e.g. `"playing: Title"`, `"paused: Title"`).
+    fn media_state(&mut self) -> Option<String> {
+        None
+    }
     /// Current foreground app bundle id or executable identifier (capped at 255 bytes).
     fn frontmost_bundle(&mut self) -> Option<String> {
         None

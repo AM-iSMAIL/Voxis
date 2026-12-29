@@ -863,6 +863,21 @@ impl RuntimeHost {
                 m.live = false;
                 m.mic_level = 0.0;
                 m.live_detail = None;
+                let now_ms = m.now_ms;
+                let cur_id = m.current.take().map(|c| c.id);
+                let mut changed = false;
+                for row in &mut m.history.tasks {
+                    if row.state == "active" || (cur_id.as_deref() == Some(row.id.as_str())) {
+                        row.state = "stopped".into();
+                        if row.ended_ms.is_none() {
+                            row.ended_ms = Some(now_ms);
+                        }
+                        changed = true;
+                    }
+                }
+                if changed {
+                    let _ = m.history.save();
+                }
             }
             UiCommand::ToggleListening => {
                 let on = !self.model.borrow().listening;
@@ -2311,8 +2326,7 @@ fn run_session_worker(
                     active_live = false;
                     active_talk = false;
                     if let Some(c) = &mut client {
-                        let _ = c.stop_live();
-                        let _ = c.release_input();
+                        let _ = c.stop_task();
                         force_capture = true;
                     }
                 }
@@ -2393,8 +2407,8 @@ fn run_session_worker(
 
             let now = Instant::now();
             let need_capture = force_capture
-                || (active_live && now.duration_since(last_capture) >= Duration::from_millis(1000))
-                || (active_task && now.duration_since(last_capture) >= Duration::from_millis(900));
+                || (active_live && now.duration_since(last_capture) >= Duration::from_millis(250))
+                || (active_task && now.duration_since(last_capture) >= Duration::from_millis(250));
             if need_capture {
                 match c.capture_once() {
                     Ok(true) => {
@@ -2411,7 +2425,7 @@ fn run_session_worker(
                 last_capture = now;
             }
 
-            if force_capture || now.duration_since(last_state) >= Duration::from_millis(150) {
+            if force_capture || now.duration_since(last_state) >= Duration::from_millis(80) {
                 let cur_pt = super::overlay::cursor_pos_px();
                 if c.publish_state(
                     Point {

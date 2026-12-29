@@ -477,74 +477,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
-name = "voxis-client-core"
-version = "0.3.0"
-dependencies = [
- "voxis-protocol",
- "getrandom",
- "serde",
- "serde_json",
- "tungstenite",
-]
-
-[[package]]
-name = "voxis-gate"
-version = "0.3.0"
-dependencies = [
- "fancy-regex",
- "voxis-lines",
- "voxis-pycompat",
- "regex",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "voxis-lines"
-version = "0.3.0"
-dependencies = [
- "voxis-pycompat",
- "serde_json",
-]
-
-[[package]]
-name = "voxis-linux"
-version = "0.3.0"
-dependencies = [
- "voxis-client-core",
- "jpeg-encoder",
- "pipewire",
- "serde",
- "serde_json",
- "x11rb",
- "zbus",
-]
-
-[[package]]
-name = "voxis-protocol"
-version = "0.3.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "voxis-pycompat"
-version = "0.3.0"
-dependencies = [
- "fancy-regex",
-]
-
-[[package]]
-name = "voxis-windows"
-version = "0.3.0"
-dependencies = [
- "voxis-client-core",
- "serde_json",
- "windows",
-]
-
-[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1336,6 +1268,74 @@ name = "version-compare"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03c2856837ef78f57382f06b2b8563a2f512f7185d732608fd9176cb3b8edf0e"
+
+[[package]]
+name = "voxis-client-core"
+version = "0.3.0"
+dependencies = [
+ "getrandom",
+ "serde",
+ "serde_json",
+ "tungstenite",
+ "voxis-protocol",
+]
+
+[[package]]
+name = "voxis-gate"
+version = "0.3.0"
+dependencies = [
+ "fancy-regex",
+ "regex",
+ "serde",
+ "serde_json",
+ "voxis-lines",
+ "voxis-pycompat",
+]
+
+[[package]]
+name = "voxis-lines"
+version = "0.3.0"
+dependencies = [
+ "serde_json",
+ "voxis-pycompat",
+]
+
+[[package]]
+name = "voxis-linux"
+version = "0.3.0"
+dependencies = [
+ "jpeg-encoder",
+ "pipewire",
+ "serde",
+ "serde_json",
+ "voxis-client-core",
+ "x11rb",
+ "zbus",
+]
+
+[[package]]
+name = "voxis-protocol"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "voxis-pycompat"
+version = "0.3.0"
+dependencies = [
+ "fancy-regex",
+]
+
+[[package]]
+name = "voxis-windows"
+version = "0.3.0"
+dependencies = [
+ "serde_json",
+ "voxis-client-core",
+ "windows",
+]
 
 [[package]]
 name = "wasm-bindgen"

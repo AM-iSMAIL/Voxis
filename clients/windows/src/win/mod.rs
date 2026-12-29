@@ -7,6 +7,7 @@ pub mod capture;
 pub mod creds;
 pub mod input;
 pub mod jpeg;
+pub mod media;
 pub mod monitor;
 pub mod probe;
 pub mod readiness;
