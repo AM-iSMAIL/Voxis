@@ -11,8 +11,7 @@ impl Disclosure {
     pub const ON_DEVICE_SPEECH: &'static str = "If your speech setting cannot turn a push to talk into text, Windows speech recognition can run locally. Nothing is sent for that.";
     pub const PRIVATE_MODE_HINT: &'static str = "Private mode sends only the windows of one app you pick.";
     pub const MEMORY_SENT: &'static str = "Memory is on: your requests also carry a short list of your recent tasks and stated preferences, kept only on this PC.";
-    pub const MEMORY_LOCAL: &'static str =
-        "Memory is on: your recent tasks and stated preferences stay on this PC.";
+    pub const MEMORY_LOCAL: &'static str = "Memory is on: your recent tasks and stated preferences stay on this PC.";
 
     pub fn company(vendor: &str) -> Option<&'static str> {
         core_disclosure::company(vendor)

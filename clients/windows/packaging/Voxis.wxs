@@ -15,9 +15,9 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package
       Name="Voxis"
-      Manufacturer="AM-iSMAIL"
+      Manufacturer="Voxis"
       Version="$(var.Version)"
-      UpgradeCode="B2910C97-538A-4611-94F4-80360C172C3F"
+      UpgradeCode="8CE23E8A-4ACA-422D-93C7-FC73103F1D20"
       Scope="perMachine"
       Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Voxis is already installed." />

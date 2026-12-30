@@ -349,9 +349,7 @@ impl OverlayBackend for FakeOverlay {
     ) -> Result<(), String> {
         if cmd.shape == DrawShape::Clear {
             self.drawn.borrow_mut().clear();
-            self.drawn_history
-                .borrow_mut()
-                .push((cmd.clone(), element.cloned()));
+            self.drawn_history.borrow_mut().push((cmd.clone(), element.cloned()));
             return Ok(());
         }
         if cmd.shape == DrawShape::Erase {
@@ -362,9 +360,7 @@ impl OverlayBackend for FakeOverlay {
                 let target = [cmd.nums[0], cmd.nums[1], cmd.nums[2], cmd.nums[3]];
                 board.retain(|(d, el)| !draw_rect(d, el.as_ref()).is_some_and(|r| rects_overlap(r, target)));
             }
-            self.drawn_history
-                .borrow_mut()
-                .push((cmd.clone(), element.cloned()));
+            self.drawn_history.borrow_mut().push((cmd.clone(), element.cloned()));
             return Ok(());
         }
         if *self.draw_paused.borrow() {
@@ -389,9 +385,7 @@ impl OverlayBackend for FakeOverlay {
                 return Err("draw_limit: at most 8 kept drawings".into());
             }
             board[pos] = (cmd.clone(), element.cloned());
-            self.drawn_history
-                .borrow_mut()
-                .push((cmd.clone(), element.cloned()));
+            self.drawn_history.borrow_mut().push((cmd.clone(), element.cloned()));
             return Ok(());
         }
         if is_kept && kept_count >= 8 {
@@ -407,9 +401,7 @@ impl OverlayBackend for FakeOverlay {
             board.remove(pos);
         }
         board.push((cmd.clone(), element.cloned()));
-        self.drawn_history
-            .borrow_mut()
-            .push((cmd.clone(), element.cloned()));
+        self.drawn_history.borrow_mut().push((cmd.clone(), element.cloned()));
         Ok(())
     }
     fn on_ink_draw(&mut self, ink: &InkDraw) {

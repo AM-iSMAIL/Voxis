@@ -18,16 +18,18 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_DIB;
-use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW,
+};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     FOLDERID_AppsFolder, FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads,
-    FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_Programs, FOLDERID_Videos, IShellItem,
-    IShellItem2, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW, SHGetKnownFolderItem,
-    SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, ShellExecuteExW,
+    FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_Programs, FOLDERID_Videos, IShellItem, IShellItem2,
+    KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW, SHGetKnownFolderItem, SHGetKnownFolderPath,
+    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, ASFW_ANY, GetForegroundWindow, SW_SHOWNORMAL, SW_SHOWNOACTIVATE,
+    ASFW_ANY, AllowSetForegroundWindow, GetForegroundWindow, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
 };
 use windows::core::{GUID, Interface, PCWSTR, w};
 
@@ -108,7 +110,10 @@ fn reg_read_string(hive: HKEY, subkey: &str) -> Option<String> {
     let units = (size_bytes as usize) / 2;
     let slice = &buf[..units.min(buf.len())];
     let len = slice.iter().position(|&c| c == 0).unwrap_or(slice.len());
-    let val = String::from_utf16_lossy(&slice[..len]).trim().trim_matches('"').to_string();
+    let val = String::from_utf16_lossy(&slice[..len])
+        .trim()
+        .trim_matches('"')
+        .to_string();
     (!val.is_empty()).then_some(val)
 }
 
@@ -146,7 +151,13 @@ fn norm_app_name(s: &str) -> String {
         .to_ascii_lowercase()
 }
 
-fn find_lnk_in_dir(dir: &Path, target_raw: &str, target_norm: &str, depth: usize, partial: &mut Option<(usize, PathBuf)>) -> Option<PathBuf> {
+fn find_lnk_in_dir(
+    dir: &Path,
+    target_raw: &str,
+    target_norm: &str,
+    depth: usize,
+    partial: &mut Option<(usize, PathBuf)>,
+) -> Option<PathBuf> {
     if depth > 4 {
         return None;
     }
@@ -158,7 +169,10 @@ fn find_lnk_in_dir(dir: &Path, target_raw: &str, target_norm: &str, depth: usize
             subdirs.push(path);
             continue;
         }
-        if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
             && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
         {
             if stem.eq_ignore_ascii_case(target_raw) {
@@ -295,7 +309,10 @@ fn resolve_apps_folder(name: &str) -> Option<String> {
             let aumid = item
                 .cast::<IShellItem2>()
                 .ok()
-                .and_then(|s2| s2.GetPropertyStore(windows::Win32::UI::Shell::PropertiesSystem::GPS_DEFAULT).ok())
+                .and_then(|s2| {
+                    s2.GetPropertyStore(windows::Win32::UI::Shell::PropertiesSystem::GPS_DEFAULT)
+                        .ok()
+                })
                 .and_then(|ps: IPropertyStore| ps.GetValue(&PKEY_AUMID).ok())
                 .and_then(|pv| {
                     let raw = PropVariantToStringAlloc(&pv).ok()?;
@@ -304,19 +321,17 @@ fn resolve_apps_folder(name: &str) -> Option<String> {
                     s
                 });
             let target = aumid.map(|id| format!(r"shell:AppsFolder\{id}")).or_else(|| {
-                item.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING)
-                    .ok()
-                    .and_then(|p| {
-                        let s = p.to_string().ok();
-                        CoTaskMemFree(Some(p.0.cast()));
-                        s.map(|v| {
-                            if v.contains("AppsFolder") {
-                                v
-                            } else {
-                                format!(r"shell:AppsFolder\{v}")
-                            }
-                        })
+                item.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING).ok().and_then(|p| {
+                    let s = p.to_string().ok();
+                    CoTaskMemFree(Some(p.0.cast()));
+                    s.map(|v| {
+                        if v.contains("AppsFolder") {
+                            v
+                        } else {
+                            format!(r"shell:AppsFolder\{v}")
+                        }
                     })
+                })
             });
             let Some(t) = target else { continue };
             if matched_exact {
@@ -534,9 +549,7 @@ fn decode_png_to_bgra(png_bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
         let decoder = factory
             .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
             .map_err(|e| format!("clipboard: PNG decoder: {e}"))?;
-        let frame = decoder
-            .GetFrame(0)
-            .map_err(|e| format!("clipboard: PNG frame: {e}"))?;
+        let frame = decoder.GetFrame(0).map_err(|e| format!("clipboard: PNG frame: {e}"))?;
         let (mut width, mut height) = (0u32, 0u32);
         frame
             .GetSize(&mut width, &mut height)
@@ -576,8 +589,8 @@ fn write_dib_clipboard(dib: &[u8]) -> Result<(), String> {
     // SAFETY: clipboard is open exclusively by this thread.
     unsafe {
         EmptyClipboard().map_err(|e| format!("clipboard: EmptyClipboard: {e}"))?;
-        let hmem: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, dib.len())
-            .map_err(|e| format!("clipboard: GlobalAlloc: {e}"))?;
+        let hmem: HGLOBAL =
+            GlobalAlloc(GMEM_MOVEABLE, dib.len()).map_err(|e| format!("clipboard: GlobalAlloc: {e}"))?;
         let ptr = GlobalLock(hmem);
         if ptr.is_null() {
             let _ = GlobalFree(Some(hmem));
@@ -700,8 +713,14 @@ mod tests {
     #[test]
     fn dry_run_open_validates_without_launching() {
         let mut sh = WinShell;
-        assert_eq!(sh.open_target("https://example.com", Mode::DryRun, None).unwrap(), "dry-run");
-        assert!(sh.open_target("file:///C:/Windows/cmd.exe", Mode::DryRun, None).is_err());
+        assert_eq!(
+            sh.open_target("https://example.com", Mode::DryRun, None).unwrap(),
+            "dry-run"
+        );
+        assert!(
+            sh.open_target("file:///C:/Windows/cmd.exe", Mode::DryRun, None)
+                .is_err()
+        );
         assert!(sh.open_target("https://example.com/\"q\"", Mode::DryRun, None).is_err());
         assert!(sh.open_target("calc", Mode::Drive, Some("notepad")).is_err());
 

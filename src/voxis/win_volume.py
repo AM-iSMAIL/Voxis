@@ -49,7 +49,15 @@ def extract_volume_command(text: str) -> VolumeCommand | None:
     app_m = _APP_TARGET.search(low)
     app = app_m.group(1).lower() if app_m else None
 
-    if "volume" not in low and low not in ("mute", "unmute", "toggle mute", "louder", "quieter", "max volume", "full volume"):
+    if "volume" not in low and low not in (
+        "mute",
+        "unmute",
+        "toggle mute",
+        "louder",
+        "quieter",
+        "max volume",
+        "full volume",
+    ):
         if not re.match(r"^(?:mute|unmute)\s+(?:spotify|youtube|the\s+music|the\s+video|the\s+song|it)$", low):
             return None
 

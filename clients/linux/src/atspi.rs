@@ -381,8 +381,8 @@ pub fn find<'a>(
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use voxis_client_core::privacy::element_table;
     use std::collections::HashMap;
+    use voxis_client_core::privacy::element_table;
 
     #[test]
     fn a_press_is_found_whatever_the_desktop_language() {

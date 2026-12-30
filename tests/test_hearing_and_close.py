@@ -50,7 +50,9 @@ def test_close_app_matches_exe_stem_never_editor_title_or_blocked_processes():
         TopWindow(105, 4000, "explorer", "CabinetWClass", "Downloads"),
     ]
     posted: list[int] = []
-    res = win_close.close_app_windows("Spotify", enumerator=lambda: windows, poster=lambda h: (posted.append(h), True)[1])
+    res = win_close.close_app_windows(
+        "Spotify", enumerator=lambda: windows, poster=lambda h: (posted.append(h), True)[1]
+    )
     assert res["ok"] is True and res["count"] == 1
     assert posted == [102]  # Antigravity with "spotify_fix.py" in title is NEVER touched.
 
@@ -68,9 +70,7 @@ def test_close_app_matches_exe_stem_never_editor_title_or_blocked_processes():
 def test_resample_pcm16_applies_antialiasing_lowpass_when_downsampling():
     rate_in = 24_000
     freq_hi = 10_000  # above 8 kHz Nyquist of 16 kHz output
-    samples = array.array(
-        "h", (int(12000 * math.sin(2 * math.pi * freq_hi * i / rate_in)) for i in range(2400))
-    )
+    samples = array.array("h", (int(12000 * math.sin(2 * math.pi * freq_hi * i / rate_in)) for i in range(2400)))
     raw = samples.tobytes()
     out = resample_pcm16(raw, 24_000, 16_000)
     out_arr = array.array("h")
@@ -113,7 +113,7 @@ def test_gemini_emits_empty_finished_input_transcription():
 
 def test_live_prompt_and_alt_f4_guard_redirect_instead_of_closing_wrong_app(monkeypatch):
     prompt = build_live_prompt("windows")
-    assert 'close_app(app' in prompt
+    assert "close_app(app" in prompt
     assert "never blind `alt+f4`" in prompt
 
     closed_targets: list[str] = []
@@ -282,7 +282,10 @@ def test_deduplicates_repeated_confirmation_turns_and_instant_notes(monkeypatch)
     monkeypatch.setattr(
         win_volume,
         "apply_volume",
-        lambda action, percent=None, app=None, **kw: (vol_calls.append(action), {"ok": True, "action": action, "spotify_applied": False})[1],
+        lambda action, percent=None, app=None, **kw: (
+            vol_calls.append(action),
+            {"ok": True, "action": action, "spotify_applied": False},
+        )[1],
     )
 
     class FakeSession:
@@ -522,8 +525,3 @@ def test_expanded_context_window_and_realtime_verification(monkeypatch):
         assert chk_missing["ok"] is False and chk_missing["answer"] == "unknown"
 
     asyncio.run(run())
-
-
-
-
-

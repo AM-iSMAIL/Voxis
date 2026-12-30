@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use voxis_client_core::protocol::Mode;
 use serde_json::Value;
+use voxis_client_core::protocol::Mode;
 
 use super::{AppSettings, MODEL_PICKS_JSON};
 

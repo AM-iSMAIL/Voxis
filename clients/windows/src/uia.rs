@@ -198,10 +198,7 @@ pub const DIALOG_CLASS: &str = "#32770";
 pub fn is_dialog(e: &UiaElement) -> bool {
     let aria_dialog = parse_aria_property(&e.aria_properties, "role")
         .is_some_and(|r| r.eq_ignore_ascii_case("dialog") || r.eq_ignore_ascii_case("alertdialog"));
-    e.is_dialog
-        || e.is_modal
-        || aria_dialog
-        || (e.control_type == control::WINDOW && e.class_name == DIALOG_CLASS)
+    e.is_dialog || e.is_modal || aria_dialog || (e.control_type == control::WINDOW && e.class_name == DIALOG_CLASS)
 }
 
 /// Layer classification for transient/overlay UIA containers.
@@ -218,9 +215,7 @@ pub fn element_layer(e: &UiaElement) -> Option<&'static str> {
     if e.control_type == control::TOOL_TIP
         || e.class_name.contains("Popup")
         || e.class_name.contains("Flyout")
-        || aria_role
-            .as_deref()
-            .is_some_and(|r| r.eq_ignore_ascii_case("tooltip"))
+        || aria_role.as_deref().is_some_and(|r| r.eq_ignore_ascii_case("tooltip"))
     {
         return Some("popover");
     }
@@ -428,14 +423,7 @@ pub fn to_ax_elements_with_context(
             layer: layer_for_el,
         });
         for c in &e.children {
-            collect_meta(
-                c,
-                binding,
-                start_time,
-                next_ancestor.as_deref(),
-                next_layer,
-                out,
-            );
+            collect_meta(c, binding, start_time, next_ancestor.as_deref(), next_layer, out);
         }
     }
 
@@ -445,12 +433,10 @@ pub fn to_ax_elements_with_context(
     }
 
     for el in &mut table {
-        if let Some(m) = metas.iter().find(|m| {
-            m.role == el.role
-                && m.title == el.title
-                && m.id == el.id
-                && m.rect == [el.x, el.y, el.w, el.h]
-        }) {
+        if let Some(m) = metas
+            .iter()
+            .find(|m| m.role == el.role && m.title == el.title && m.id == el.id && m.rect == [el.x, el.y, el.w, el.h])
+        {
             el.help = m.help.clone();
             if el.placeholder.is_none() {
                 el.placeholder = m.placeholder.clone();
@@ -658,8 +644,17 @@ pub fn locate<'a>(
         );
         let close = |a: i64, b: i64| (a - b).abs() <= 1;
         if n.role == el.role
-            && (n.title.as_ref(), n.label.as_ref(), n.placeholder.as_ref(), n.id.as_ref())
-                == (el.title.as_ref(), el.label.as_ref(), el.placeholder.as_ref(), el.id.as_ref())
+            && (
+                n.title.as_ref(),
+                n.label.as_ref(),
+                n.placeholder.as_ref(),
+                n.id.as_ref(),
+            ) == (
+                el.title.as_ref(),
+                el.label.as_ref(),
+                el.placeholder.as_ref(),
+                el.id.as_ref(),
+            )
             && close(n.rect[0], el.x)
             && close(n.rect[1], el.y)
             && close(n.rect[2], el.w)
@@ -731,7 +726,8 @@ pub fn plan_act(e: &UiaElement, action: &AxAction, current: Option<&str>, backgr
         }
     }
     let field = matches!(role_name, "field" | "combobox" | "document");
-    let toggle_first = p.toggle && (matches!(role_name, "checkbox" | "switch") || matches!(e.control_type, control::CUSTOM | control::GROUP));
+    let toggle_first = p.toggle
+        && (matches!(role_name, "checkbox" | "switch") || matches!(e.control_type, control::CUSTOM | control::GROUP));
     Ok(match action {
         AxAction::Focus => UiaAct::Focus,
         AxAction::Press if toggle_first => UiaAct::Toggle,
@@ -990,7 +986,10 @@ mod tests {
             },
             ..Default::default()
         };
-        assert_eq!(plan_act(&custom_switch, &AxAction::Press, None, false).unwrap(), UiaAct::Toggle);
+        assert_eq!(
+            plan_act(&custom_switch, &AxAction::Press, None, false).unwrap(),
+            UiaAct::Toggle
+        );
         let node = to_ax(&custom_switch, &|_| Some(1));
         assert_eq!(node.role, "checkbox");
         assert_eq!(node.value.as_deref(), Some("on"));
@@ -1096,7 +1095,10 @@ mod tests {
             Some("Search files")
         );
 
-        let me = TargetBinding { pid: 10, start_time: 99 };
+        let me = TargetBinding {
+            pid: 10,
+            start_time: 99,
+        };
         let start = |pid: u32| (pid == 10).then_some(99);
         let mut menu = UiaElement {
             control_type: control::MENU,
@@ -1145,7 +1147,11 @@ mod tests {
             &start,
         );
         assert_eq!(res.windows, Some(vec![[0, 0, 400, 300]]));
-        let open = res.elements.iter().find(|e| e.title.as_deref() == Some("Open")).unwrap();
+        let open = res
+            .elements
+            .iter()
+            .find(|e| e.title.as_deref() == Some("Open"))
+            .unwrap();
         assert_eq!(open.layer.as_deref(), Some("menu"));
         assert_eq!(open.ancestor.as_deref(), Some("File Menu"));
         assert_eq!(open.help.as_deref(), Some("Open a file"));
@@ -1194,7 +1200,10 @@ mod tests {
 
     #[test]
     fn aria_roles_map_interactive_web_containers_and_keep_cards_in_table() {
-        let me = TargetBinding { pid: 10, start_time: 99 };
+        let me = TargetBinding {
+            pid: 10,
+            start_time: 99,
+        };
         let start = |pid: u32| (pid == 10).then_some(99);
         let mk = |control_type, name: &str, aria: &str, y| UiaElement {
             control_type,
@@ -1247,7 +1256,10 @@ mod tests {
                 .unwrap_err()
                 .starts_with("background_focus")
         );
-        assert_eq!(plan_act(search_el, &AxAction::Press, None, false).unwrap(), UiaAct::Focus);
+        assert_eq!(
+            plan_act(search_el, &AxAction::Press, None, false).unwrap(),
+            UiaAct::Focus
+        );
     }
 
     #[test]
@@ -1255,14 +1267,35 @@ mod tests {
         let region = [0.0, 0.0, 1280.0, 720.0];
         // Depth 0 root and child WINDOWs are never pruned.
         assert!(!should_prune(0, control::WINDOW, true, [0, 0, 0, 0], true, region));
-        assert!(!should_prune(1, control::WINDOW, true, [2000, 2000, 100, 100], true, region));
+        assert!(!should_prune(
+            1,
+            control::WINDOW,
+            true,
+            [2000, 2000, 100, 100],
+            true,
+            region
+        ));
         // Offscreen, zero-area, or completely off-region non-root elements are pruned.
         assert!(should_prune(1, control::GROUP, true, [10, 10, 100, 50], true, region));
         assert!(should_prune(1, control::PANE, false, [10, 10, 0, 50], true, region));
         assert!(should_prune(1, control::CUSTOM, false, [10, 10, 50, -1], true, region));
-        assert!(should_prune(1, control::GROUP, false, [10, 800, 200, 100], true, region));
+        assert!(should_prune(
+            1,
+            control::GROUP,
+            false,
+            [10, 800, 200, 100],
+            true,
+            region
+        ));
         // Visible or partially intersecting elements are kept; missing rect (!has_rect) isn't eagerly pruned.
-        assert!(!should_prune(1, control::GROUP, false, [1200, 700, 200, 100], true, region));
+        assert!(!should_prune(
+            1,
+            control::GROUP,
+            false,
+            [1200, 700, 200, 100],
+            true,
+            region
+        ));
         assert!(!should_prune(1, control::PANE, false, [0, 0, 0, 0], false, region));
     }
 }

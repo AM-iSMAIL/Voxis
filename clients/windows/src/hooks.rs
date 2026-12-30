@@ -289,7 +289,8 @@ impl HotkeyTracker {
                 }
             } else if *held {
                 let released_main = vk == spec.vk;
-                let lost_modifier = spec.modifiers != 0 && (cur_mods & spec.modifiers) != spec.modifiers
+                let lost_modifier = spec.modifiers != 0
+                    && (cur_mods & spec.modifiers) != spec.modifiers
                     && (was_down_mod & spec.modifiers) == spec.modifiers;
                 if released_main || lost_modifier {
                     *held = false;

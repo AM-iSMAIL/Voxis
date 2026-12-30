@@ -176,11 +176,19 @@ mod tests {
             validate_url("mailto:a@example.com?subject=Hi").unwrap(),
             Some(("mailto:a@example.com?subject=Hi".into(), UrlScheme::Mailto))
         );
-        assert_eq!(validate_url(r"C:\Users\alice\Downloads").unwrap(), None);
+        assert_eq!(validate_url(r"C:\Users\runneradmin\Downloads").unwrap(), None);
         assert_eq!(validate_url("Downloads").unwrap(), None);
-        assert!(validate_url("file:///C:/Windows/System32/cmd.exe").unwrap_err().contains("open_scheme_refused"));
+        assert!(
+            validate_url("file:///C:/Windows/System32/cmd.exe")
+                .unwrap_err()
+                .contains("open_scheme_refused")
+        );
         assert!(validate_url("ms-msdt:foo").unwrap_err().contains("open_scheme_refused"));
-        assert!(validate_url("https://user:pass@example.com").unwrap_err().contains("open_invalid_url"));
+        assert!(
+            validate_url("https://user:pass@example.com")
+                .unwrap_err()
+                .contains("open_invalid_url")
+        );
     }
 
     #[test]
@@ -240,8 +248,12 @@ mod tests {
         }
 
         // Browser path safety blocks .cmd / .bat / scripts while permitting .exe.
-        assert!(is_safe_browser_path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"));
-        assert!(is_safe_browser_path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.EXE"));
+        assert!(is_safe_browser_path(
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+        ));
+        assert!(is_safe_browser_path(
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.EXE"
+        ));
         assert!(!is_safe_browser_path(r"C:\temp\chrome.cmd"));
         assert!(!is_safe_browser_path(r"C:\temp\msedge.BAT"));
         assert!(!is_safe_browser_path(r"C:\temp\chrome.ps1"));

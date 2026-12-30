@@ -9,8 +9,8 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use voxis_gate::deny::{deny_text, normalize_for_deny, windows_asks, windows_deny_text};
 use serde_json::Value;
+use voxis_gate::deny::{deny_text, normalize_for_deny, windows_asks, windows_deny_text};
 
 /// Below this a timing is mostly noise, so growth is not judged on it.
 const FLOOR_MS: f64 = 0.5;

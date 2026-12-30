@@ -812,7 +812,14 @@ fn paint_permissions_step(
 
     for (ic, title, why, ok, detail, link) in rows {
         let cr = FRect::new(x, y, w, 78.0);
-        paint_card(p, pal, cr, radius::CARD, false, if ok { None } else { Some(pal.accent) });
+        paint_card(
+            p,
+            pal,
+            cr,
+            radius::CARD,
+            false,
+            if ok { None } else { Some(pal.accent) },
+        );
         p.draw_icon(ic, FRect::new(cr.x + 14.0, cr.y + 18.0, 16.0, 16.0), pal.ink_muted);
         p.draw_text(
             title,

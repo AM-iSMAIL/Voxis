@@ -176,7 +176,6 @@ def test_adapters_reuse_pooled_client_and_aclose_cleans_up(monkeypatch):
     from voxis.audio.stt import LocalWhisper, probe_local
     from voxis.decide.base import Question
     from voxis.decide.jev import JevDecider
-    from voxis.providers import _http
     from voxis.providers.base import Message
     from voxis.providers.openai_responses import OpenAIResponses
 

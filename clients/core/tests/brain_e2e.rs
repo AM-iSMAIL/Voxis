@@ -348,13 +348,9 @@ fn the_brain_this_launch_started_proves_its_owner_token_before_any_frame() {
         ..RunHooks::fake()
     };
     let mut out = Vec::new();
-    run_with_output(
-        "voxis-test/0.1",
-        &a,
-        fakes::backends(None).0,
-        hooks(Some(token)),
-        |l| out.push(l),
-    )
+    run_with_output("voxis-test/0.1", &a, fakes::backends(None).0, hooks(Some(token)), |l| {
+        out.push(l)
+    })
     .unwrap();
     assert!(out.iter().any(|l| l.starts_with("brain verified")), "{out:?}");
 

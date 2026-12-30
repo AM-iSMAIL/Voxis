@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use voxis_client_core::protocol::{ClockReport, TaskUpdated};
 use serde_json::{Map, Value, json};
+use voxis_client_core::protocol::{ClockReport, TaskUpdated};
 
 use super::{default_profile_dir, to_pretty_json, write_atomic_private};
 

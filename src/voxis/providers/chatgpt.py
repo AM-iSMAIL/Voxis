@@ -398,11 +398,7 @@ def child_env(codex: str, env: dict[str, str] | None = None, home: Path | None =
     `#!/usr/bin/env node`), the usual install folders and the system ones."""
     env = os.environ if env is None else env
     if sys.platform == "win32":
-        out = {
-            k.upper(): v
-            for k, v in env.items()
-            if k.upper() in _ENV_KEEP or k.upper().startswith("LC_")
-        }
+        out = {k.upper(): v for k, v in env.items() if k.upper() in _ENV_KEEP or k.upper().startswith("LC_")}
         sys_root = _env_get(env, "SystemRoot") or os.environ.get("SystemRoot") or r"C:\Windows"
         sys_dirs = [os.path.join(sys_root, "System32"), sys_root]
     else:
@@ -508,8 +504,7 @@ def launch_argv(codex: str, run: Callable[..., Any] = _run) -> list[str]:
     for name in names:  # every server, also those already off: the override is what we can prove
         if not _BARE_KEY.match(name):
             raise ProviderError(
-                f"cannot turn off the Codex MCP server {name!r} for Voxis; rename or disable "
-                "it in ~/.codex/config.toml"
+                f"cannot turn off the Codex MCP server {name!r} for Voxis; rename or disable it in ~/.codex/config.toml"
             )
         argv += ["-c", f"mcp_servers.{name}.enabled=false"]
     return argv

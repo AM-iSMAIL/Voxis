@@ -213,7 +213,9 @@ def test_codex_others_can_replace_is_refused(tmp_path, what):
                 ["icacls", str(target.parent), "/grant", "*S-1-1-0:(OI)(CI)W"], check=True, capture_output=True
             )
             c_dir = tmp_path / "c"
-            subprocess.run(["cmd", "/c", "mklink", "/J", str(c_dir), str(target.parent)], check=True, capture_output=True)
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(c_dir), str(target.parent)], check=True, capture_output=True
+            )
             _win32.set_private_acl(c_dir)
             exe = c_dir / "codex.cmd"
         try:
@@ -262,9 +264,7 @@ def test_doctor_with_a_hostile_path_runs_nothing(tmp_path, monkeypatch):
     if sys.platform == "win32":
         _win32.set_private_acl(work)
         exe = work / "codex.cmd"
-        exe.write_text(
-            f'@echo off\r\necho ran > "{marker}"\r\necho Logged in using ChatGPT\r\n', encoding="utf-8"
-        )
+        exe.write_text(f'@echo off\r\necho ran > "{marker}"\r\necho Logged in using ChatGPT\r\n', encoding="utf-8")
         _win32.set_private_acl(exe)
     else:
         exe = work / "codex"

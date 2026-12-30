@@ -62,8 +62,8 @@ impl<S: Source> Accessibility for AtspiAx<S> {
 mod tests {
     use super::*;
     use crate::atspi::tests::{Alive, FakeBus, obj};
-    use voxis_client_core::privacy::element_table;
     use std::collections::HashMap;
+    use voxis_client_core::privacy::element_table;
 
     #[test]
     fn acts_on_the_listed_object_and_refuses_stale_ones() {

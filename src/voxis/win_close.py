@@ -406,7 +406,9 @@ def close_app_windows(
     """Gracefully close visible top-level windows belonging to `name`, `active`, or `all` via WM_CLOSE."""
     clean = (name or "").strip()
     low = clean.lower()
-    is_special = low in ("__all__", "all", "everything", "__active__", "active") or low in ALL_TARGETS or low in ACTIVE_TARGETS
+    is_special = (
+        low in ("__all__", "all", "everything", "__active__", "active") or low in ALL_TARGETS or low in ACTIVE_TARGETS
+    )
     if not is_special:
         stems = resolve_target_stems(clean)
         if not stems:

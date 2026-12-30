@@ -34,9 +34,7 @@ pub fn company(vendor: &str) -> Option<&'static str> {
         "openai" | "openai-responses" | "openai-realtime" | "realtime" | "openai-decisions" | "decisions"
         | "chatgpt" | "codex" => "OpenAI",
         "anthropic" | "claude" => "Anthropic",
-        "gemini" | "google" | "gemini-live" | "gemini-duplex" | "gemini-computer-use" | "gemini-decision" => {
-            "Google"
-        }
+        "gemini" | "google" | "gemini-live" | "gemini-duplex" | "gemini-computer-use" | "gemini-decision" => "Google",
         "deepseek" => "DeepSeek",
         "nvidia" => "NVIDIA",
         "dashscope" | "qwen" | "qwen-omni" => "Alibaba Cloud",

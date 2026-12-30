@@ -36,11 +36,7 @@ CHUNK = 1 << 20
 
 
 _INSTALL_HINT = "make app" if sys.platform == "darwin" else "make app (or pip install -e .[local-stt])"
-_PKG_HINT = (
-    "Voxis.dmg includes it;"
-    if sys.platform == "darwin"
-    else "the Voxis installer includes it;"
-)
+_PKG_HINT = "Voxis.dmg includes it;" if sys.platform == "darwin" else "the Voxis installer includes it;"
 
 UNSUPPORTED = (
     "On-device speech needs Python 3.12 or 3.13; Voxis runs on "

@@ -63,12 +63,7 @@ pub fn backends_with_options(
     background: bool,
     capture_options: capture::CaptureOptions,
 ) -> Result<Backends, String> {
-    backends_with_audio(
-        target,
-        background,
-        capture_options,
-        Box::new(audio::WinAudio::new()),
-    )
+    backends_with_audio(target, background, capture_options, Box::new(audio::WinAudio::new()))
 }
 
 /// [`backends_with_options`] with a shared UI/app [`audio::WinAudio`] instance.

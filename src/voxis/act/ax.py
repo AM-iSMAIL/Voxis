@@ -200,13 +200,19 @@ def _win_element_chain(gx: float, gy: float, depth: int = 4) -> list[AXElement]:
             return []
         cur = ctypes.c_void_p()
         pt = wintypes.POINT(int(round(gx)), int(round(gy)))
-        if _vcall(uia, 7, ctypes.c_long, wintypes.POINT, ctypes.POINTER(ctypes.c_void_p))(uia, pt, ctypes.byref(cur)) < 0:
+        if (
+            _vcall(uia, 7, ctypes.c_long, wintypes.POINT, ctypes.POINTER(ctypes.c_void_p))(uia, pt, ctypes.byref(cur))
+            < 0
+        ):
             return []
         if not cur.value:
             return []
         held.append(cur)
         chain = [_win_uia_describe(cur, oleaut32)]
-        if depth > 0 and _vcall(uia, 14, ctypes.c_long, ctypes.POINTER(ctypes.c_void_p))(uia, ctypes.byref(walker)) >= 0:
+        if (
+            depth > 0
+            and _vcall(uia, 14, ctypes.c_long, ctypes.POINTER(ctypes.c_void_p))(uia, ctypes.byref(walker)) >= 0
+        ):
             for _ in range(depth):
                 if not walker.value:
                     break
@@ -256,7 +262,10 @@ def _win_press(element: AXElement) -> bool:
         if not uia.value:
             return False
         pt = wintypes.POINT(int(round(element.x + element.w / 2)), int(round(element.y + element.h / 2)))
-        if _vcall(uia, 7, ctypes.c_long, wintypes.POINT, ctypes.POINTER(ctypes.c_void_p))(uia, pt, ctypes.byref(el)) < 0:
+        if (
+            _vcall(uia, 7, ctypes.c_long, wintypes.POINT, ctypes.POINTER(ctypes.c_void_p))(uia, pt, ctypes.byref(el))
+            < 0
+        ):
             return False
         if not el.value:
             return False

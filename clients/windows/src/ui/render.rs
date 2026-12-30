@@ -736,11 +736,7 @@ impl<'a> Painter<'a> {
     }
 
     pub fn fill_radial_glow(&self, cx: f32, cy: f32, rx: f32, ry: f32, inner: Rgba, mid: Rgba) {
-        let stops = [
-            (0.0, inner),
-            (0.42, mid),
-            (1.0, inner.with_alpha(0.0)),
-        ];
+        let stops = [(0.0, inner), (0.42, mid), (1.0, inner.with_alpha(0.0))];
         if let Ok(b) = self.radial_gradient(cx, cy, rx, ry, &stops) {
             let brush: ID2D1Brush = b.into();
             let el = D2D1_ELLIPSE {
@@ -780,7 +776,10 @@ impl<'a> Painter<'a> {
         }
         let stops = [
             (VOXIS_BORDER_STOPS[0].0, VOXIS_BORDER_STOPS[0].1.with_alpha(alpha)),
-            (VOXIS_BORDER_STOPS[1].0, VOXIS_BORDER_STOPS[1].1.with_alpha(alpha * 0.85)),
+            (
+                VOXIS_BORDER_STOPS[1].0,
+                VOXIS_BORDER_STOPS[1].1.with_alpha(alpha * 0.85),
+            ),
             (VOXIS_BORDER_STOPS[2].0, VOXIS_BORDER_STOPS[2].1.with_alpha(alpha)),
         ];
         self.stroke_gradient_rounded_rect(r, rad, &stops, width, diagonal);
@@ -1123,7 +1122,10 @@ impl<'a> Painter<'a> {
         let drew_logo = unsafe {
             self.rt
                 .CreateBitmap(
-                    D2D_SIZE_U { width: 128, height: 128 },
+                    D2D_SIZE_U {
+                        width: 128,
+                        height: 128,
+                    },
                     Some(VOXIS_ICON_BGRA.as_ptr().cast()),
                     128 * 4,
                     &props,
@@ -1135,13 +1137,8 @@ impl<'a> Painter<'a> {
                         right: x + size,
                         bottom: y + size,
                     };
-                    self.rt.DrawBitmap(
-                        &bmp,
-                        Some(&dst),
-                        1.0,
-                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
-                        None,
-                    );
+                    self.rt
+                        .DrawBitmap(&bmp, Some(&dst), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
                 })
                 .is_ok()
         };

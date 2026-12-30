@@ -391,8 +391,7 @@ impl WinCapture {
             // SAFETY: a monitor handle from EnumDisplayMonitors.
             let item: GraphicsCaptureItem =
                 unsafe { Self::interop()?.CreateForMonitor(m.handle) }.map_err(err("monitor item"))?;
-            self.streams
-                .insert(key, Stream::open(&self.d3d, item, self.options)?);
+            self.streams.insert(key, Stream::open(&self.d3d, item, self.options)?);
         }
         let d3d = &self.d3d;
         let img = self.streams.get_mut(&key).unwrap().latest(d3d)?;
@@ -404,8 +403,7 @@ impl WinCapture {
             // SAFETY: a top-level window handle of the bound target, checked by the caller.
             let item: GraphicsCaptureItem =
                 unsafe { Self::interop()?.CreateForWindow(probe::hwnd(hwnd)) }.map_err(err("window item"))?;
-            self.streams
-                .insert(hwnd, Stream::open(&self.d3d, item, self.options)?);
+            self.streams.insert(hwnd, Stream::open(&self.d3d, item, self.options)?);
         }
         let d3d = &self.d3d;
         self.streams.get_mut(&hwnd).unwrap().latest(d3d)
@@ -437,8 +435,7 @@ impl WinCapture {
             }
             // Close streams of dead windows and any stale monitor streams when in Private mode.
             let live: Vec<isize> = layers_plan.iter().map(|(h, _, _)| *h).collect();
-            self.streams
-                .retain(|k, _| winlist::retain_stream_key(*k, None, &live));
+            self.streams.retain(|k, _| winlist::retain_stream_key(*k, None, &live));
             let mut captured: Vec<(Bgra, [f64; 4], Vec<[f64; 4]>)> = Vec::with_capacity(layers_plan.len());
             for (hwnd, rect, parts) in layers_plan {
                 let img = self.window_image(hwnd)?.clone();

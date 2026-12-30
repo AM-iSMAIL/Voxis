@@ -120,7 +120,10 @@ def test_full_conversation_history_persists_across_sessions_without_truncation(t
     s1 = memory.MemoryStore(mem_path)
     long_msg = "Explain NAVA Q3 numbers in detail. " + ("analysis-block " * 60)  # >900 chars (well past 240)
     assert s1.record_turn("user", long_msg, session_id="sess-1", at="2026-12-28T10:00:00Z") is not None
-    assert s1.record_turn("agent", "Full NAVA reply " + ("data " * 80), session_id="sess-1", at="2026-12-28T10:00:05Z") is not None
+    assert (
+        s1.record_turn("agent", "Full NAVA reply " + ("data " * 80), session_id="sess-1", at="2026-12-28T10:00:05Z")
+        is not None
+    )
     # Secret redaction masks credentials without dropping the rest of the message or ordinary tech words.
     s1.record_turn(
         "user",
@@ -130,7 +133,9 @@ def test_full_conversation_history_persists_across_sessions_without_truncation(t
     )
     # Write 40 turns in session 2 (exceeds legacy MAX_TASKS=32 cap).
     for i in range(40):
-        s1.record_turn("user", f"session two turn {i} discussing Reliance", session_id="sess-2", at=f"2026-12-29T01:{i:02d}:00Z")
+        s1.record_turn(
+            "user", f"session two turn {i} discussing Reliance", session_id="sess-2", at=f"2026-12-29T01:{i:02d}:00Z"
+        )
 
     # Fresh instance simulates process restart / new session.
     s2 = memory.MemoryStore(mem_path)

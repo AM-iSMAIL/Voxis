@@ -1074,9 +1074,7 @@ class Session:
         if not text:
             return
         try:
-            asyncio.get_running_loop().create_task(
-                self.emit("live.transcript", role="agent", text=text, final=False)
-            )
+            asyncio.get_running_loop().create_task(self.emit("live.transcript", role="agent", text=text, final=False))
         except RuntimeError:
             pass
 

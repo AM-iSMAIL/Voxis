@@ -187,9 +187,7 @@ def test_only_named_hosted_clears_grounder_unless_named(env):
     env.setattr(server_mod, "serve", fake_serve)
 
     # Without --grounder or VOXIS_GROUNDER, --only-named-hosted clears the default Gemini grounder.
-    args = cli.build_parser().parse_args(
-        ["serve", "--provider", "openai:gpt-6-luna", "--only-named-hosted"]
-    )
+    args = cli.build_parser().parse_args(["serve", "--provider", "openai:gpt-6-luna", "--only-named-hosted"])
     args.func(args)
     assert seen["cfg"].only_named_hosted is True
     assert seen["cfg"].grounder == ""
@@ -208,4 +206,3 @@ def test_only_named_hosted_clears_grounder_unless_named(env):
     args_explicit.func(args_explicit)
     assert seen["cfg"].only_named_hosted is True
     assert seen["cfg"].grounder == "gemini:gemini-3-flash-preview"
-

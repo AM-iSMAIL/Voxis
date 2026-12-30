@@ -24,12 +24,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use fancy_regex::Regex;
+use serde_json::{Value, json};
 use voxis_gate::deny::{normalize_for_deny_v1, prose_start, windows_asks, windows_deny_v1};
 use voxis_gate::keys::reported_name;
 use voxis_gate::pattern::{Flags, translate};
 use voxis_gate::pyclass;
 use voxis_gate::{Action, Command, Platform, Rules, Verdict, deny_text, normalize_for_deny, windows_deny_text};
-use serde_json::{Value, json};
 
 /// `tests/pending_rust.json`: rule cases (by input) and texts where Python
 /// is stricter until a Python gate fix is ported, each with its PR.

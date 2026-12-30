@@ -165,7 +165,6 @@ def test_resolver_default_wait_falls_through_before_old_1500ms_spin():
 
 def test_live_audio_suppresses_echo_and_uses_high_start_sensitivity_with_preroll():
     from types import SimpleNamespace
-    from unittest.mock import AsyncMock
     from voxis.clock import SessionClock
     from voxis.live.agent import LiveAgent
     from voxis.live.gemini import GeminiLiveBackend
@@ -248,9 +247,11 @@ def test_context_switch_invalidates_stale_refs_and_awaits_post_open_frame():
             async def fake_act(lines):
                 events.append(lines[0])
                 if lines[0].startswith("open "):
+
                     async def push_new():
                         await asyncio.sleep(0.02)
                         s.ring.push(Frame(_jpeg(), 1280, 831, s.clock.now(), changed=True))
+
                     asyncio.create_task(push_new())
                 return [f"{lines[0]} (ok)"]
 
@@ -357,7 +358,9 @@ def test_resolver_skips_local_chooser_and_empty_screen_ax_retry_to_grounder():
         # Single unmatched AX node must not be hijacked by LocalDecider before vision grounder runs.
         g1 = StubGrounder()
         r1 = Resolver(
-            lambda: asyncio.sleep(0, result=[{"role": "AXButton", "title": "Upload video", "x": 10, "y": 10, "w": 80, "h": 24}]),
+            lambda: asyncio.sleep(
+                0, result=[{"role": "AXButton", "title": "Upload video", "x": 10, "y": 10, "w": 80, "h": 24}]
+            ),
             g1,
             lambda: frame,
             chooser=LocalDecider(),
@@ -393,7 +396,9 @@ def test_live_grounder_key_check_and_provider_fallback(monkeypatch):
 
     async def run():
         # No Gemini key and no OpenRouter key -> grounder is None cleanly.
-        s1 = Session(Config(provider="openrouter:anthropic/claude-haiku-5.5", decider="local", live_provider="fake:fixture"))
+        s1 = Session(
+            Config(provider="openrouter:anthropic/claude-haiku-5.5", decider="local", live_provider="fake:fixture")
+        )
         await s1.live_start()
         try:
             assert s1.live.resolver.grounder is None
@@ -450,4 +455,3 @@ def test_live_grounder_never_leaks_to_unselected_gemini(monkeypatch):
     )
     g_gemini = _live_grounder(explicit_cfg, live_spec="gemini-live:gemini-4-live")
     assert g_gemini is not None and g_gemini.name == "gemini:gemini-3-flash-preview"
-

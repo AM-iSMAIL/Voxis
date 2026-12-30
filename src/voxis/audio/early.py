@@ -88,7 +88,9 @@ class EarlyTranscriber:
     margin_db: float = 12.0  # above the noise floor counts as voice
     min_db: float = -45.0  # absolute floor for voice
     after_margin_db: float = 6.0  # quiet is at most this far above the floor ...
-    after_min_db: float = min(SILENCE_DBFS + 3.0, -52.0)  # ... or at most this loud (catches -50 dBFS soft endings in quiet rooms)
+    after_min_db: float = min(
+        SILENCE_DBFS + 3.0, -52.0
+    )  # ... or at most this loud (catches -50 dBFS soft endings in quiet rooms)
     noise_db: float = -60.0
     stats: EarlyStats = field(default_factory=EarlyStats)
     _heard: bool = False

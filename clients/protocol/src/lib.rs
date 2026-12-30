@@ -508,7 +508,11 @@ pub struct TaskUpdated {
     pub task_id: Value,
     pub state: String,
     pub title: String,
-    #[serde(default, deserialize_with = "deserialize_notes", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_notes",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub notes: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routine: Option<Value>,
@@ -704,8 +708,15 @@ mod tests {
             })
         );
         assert!(matches!(
-            BrainEvent::parse(r#"{"type":"live.state","data":{"on":true,"provider":"gemini-live","fps":1,"audio_rate":24000}}"#).unwrap(),
-            BrainEvent::LiveState(LiveState { on: true, audio_rate: Some(24000), .. })
+            BrainEvent::parse(
+                r#"{"type":"live.state","data":{"on":true,"provider":"gemini-live","fps":1,"audio_rate":24000}}"#
+            )
+            .unwrap(),
+            BrainEvent::LiveState(LiveState {
+                on: true,
+                audio_rate: Some(24000),
+                ..
+            })
         ));
     }
 }

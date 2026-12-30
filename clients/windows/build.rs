@@ -61,11 +61,20 @@ fn compile_ico_to_res(ico: &[u8]) -> Vec<u8> {
         let bit_count = u16_le(ico, dir + 6);
         let bytes_in_res = u32_le(ico, dir + 8);
         let image_offset = u32_le(ico, dir + 12) as usize;
-        let end = image_offset.checked_add(bytes_in_res as usize).expect("ICO offset overflow");
+        let end = image_offset
+            .checked_add(bytes_in_res as usize)
+            .expect("ICO offset overflow");
         assert!(end <= ico.len(), "ICO image slice out of bounds");
 
         let icon_id = (i + 1) as u16;
-        write_res_entry(&mut res, RT_ICON, icon_id, RES_MEMORY_FLAGS, LANG_EN_US, &ico[image_offset..end]);
+        write_res_entry(
+            &mut res,
+            RT_ICON,
+            icon_id,
+            RES_MEMORY_FLAGS,
+            LANG_EN_US,
+            &ico[image_offset..end],
+        );
 
         group.push(width);
         group.push(height);

@@ -148,10 +148,7 @@ fn terminal_confirm_prompt(req: &ConfirmRequest) -> bool {
     if !stdin.is_terminal() {
         return false;
     }
-    eprint!(
-        "Confirm action ({:.0}s): {} [y/N]: ",
-        req.countdown_s, req.summary
-    );
+    eprint!("Confirm action ({:.0}s): {} [y/N]: ", req.countdown_s, req.summary);
     let _ = std::io::stderr().flush();
     let mut line = String::new();
     match stdin.lock().read_line(&mut line) {
@@ -213,11 +210,7 @@ pub fn answer_for_insert(text: &str) -> Option<String> {
     if words.is_empty() {
         return None;
     }
-    let joined: String = words
-        .join(" ")
-        .chars()
-        .take(lines::MAX_TYPE_CHARS)
-        .collect();
+    let joined: String = words.join(" ").chars().take(lines::MAX_TYPE_CHARS).collect();
     if joined.is_empty() { None } else { Some(joined) }
 }
 
@@ -295,10 +288,7 @@ pub fn validate_open_url_max(name: &str, max_chars: usize) -> Result<Option<Stri
     }
     let bytes = text.as_bytes();
     // Single-letter Windows drive path like `C:\Users` or `C:/foo` is a folder, not a URL scheme.
-    if bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && (bytes[2] == b'\\' || bytes[2] == b'/')
+    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/')
     {
         return Ok(None);
     }
@@ -362,9 +352,13 @@ pub fn validate_open_url_max(name: &str, max_chars: usize) -> Result<Option<Stri
             return Err(invalid());
         };
         if user.is_empty()
-            || user.chars().any(|c| matches!(c, '@' | '/' | ':' | ',' | ';' | '?' | '&' | '%'))
+            || user
+                .chars()
+                .any(|c| matches!(c, '@' | '/' | ':' | ',' | ';' | '?' | '&' | '%'))
             || domain.is_empty()
-            || !domain.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+            || !domain
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
         {
             return Err(invalid());
         }
@@ -1214,7 +1208,11 @@ impl<T: Transport> Client<T> {
                         (self.confirm_prompt)(r)
                     }
                 };
-                push_bounded(&mut self.log, format!("confirm {:?}: {}", approved, r.summary), MAX_LOG_ENTRIES);
+                push_bounded(
+                    &mut self.log,
+                    format!("confirm {:?}: {}", approved, r.summary),
+                    MAX_LOG_ENTRIES,
+                );
                 self.send(
                     ev::CONFIRM_REPLY,
                     &ConfirmReply {
@@ -1588,8 +1586,7 @@ impl<T: Transport> Client<T> {
                 && (e.w - el.w).abs() <= tol
                 && (e.h - el.h).abs() <= tol
         };
-        let has_identity =
-            el.title.is_some() || el.label.is_some() || el.placeholder.is_some() || el.id.is_some();
+        let has_identity = el.title.is_some() || el.label.is_some() || el.placeholder.is_some() || el.id.is_some();
         let current = now
             .iter()
             .find(|e| within(e, 1))
@@ -1597,10 +1594,7 @@ impl<T: Transport> Client<T> {
                 has_identity
                     .then(|| {
                         now.iter().filter(|e| within(e, 8)).min_by_key(|e| {
-                            (e.x - el.x).abs()
-                                + (e.y - el.y).abs()
-                                + (e.w - el.w).abs()
-                                + (e.h - el.h).abs()
+                            (e.x - el.x).abs() + (e.y - el.y).abs() + (e.w - el.w).abs() + (e.h - el.h).abs()
                         })
                     })
                     .flatten()
@@ -1663,11 +1657,7 @@ impl<T: Transport> Client<T> {
         }
         let via = match self.b.ax.act_with_options(target, &current, &action, ax_only) {
             Ok(via) => via,
-            Err(err)
-                if self.cfg.mode == Mode::Drive
-                    && !ax_only
-                    && can_drive_element_fallback(&err) =>
-            {
+            Err(err) if self.cfg.mode == Mode::Drive && !ax_only && can_drive_element_fallback(&err) => {
                 let (gx, gy) = center.map_err(|_| err)?;
                 self.drive_element_fallback(target, gx, gy, &action)?
             }
@@ -1776,16 +1766,12 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
-        let ax_focus = self
-            .b
-            .ax
-            .focused_element(self.binding())
-            .map(|mut f| {
-                if f.after_cmd.is_none() {
-                    f.after_cmd = self.last_ran_cmd.clone();
-                }
-                serde_json::to_value(f).expect("AxFocus serializes")
-            });
+        let ax_focus = self.b.ax.focused_element(self.binding()).map(|mut f| {
+            if f.after_cmd.is_none() {
+                f.after_cmd = self.last_ran_cmd.clone();
+            }
+            serde_json::to_value(f).expect("AxFocus serializes")
+        });
         let (frames_held, frames_held_since) = match &self.frames_held {
             Some((why, since)) => (Some(why.clone()), Some(*since)),
             None => (None, None),
@@ -1934,20 +1920,25 @@ mod tests {
 
     #[test]
     fn drive_element_falls_back_to_pointer_click_and_handles_small_reflow() {
-        use std::cell::RefCell;
-        use std::rc::Rc;
         use crate::backend::{Accessibility, Input};
         use crate::fakes::{self, FakeAccessibility, FakeInput};
         use crate::lines::Button;
         use crate::privacy::AxNode;
         use crate::transport::mem_pair;
+        use std::cell::RefCell;
+        use std::rc::Rc;
 
         struct ScriptedAx {
             inner: FakeAccessibility,
             err: Rc<RefCell<Option<String>>>,
         }
         impl Accessibility for ScriptedAx {
-            fn tree(&mut self, target: TargetBinding, region: [f64; 4], frame: [u32; 2]) -> Result<Vec<AxNode>, String> {
+            fn tree(
+                &mut self,
+                target: TargetBinding,
+                region: [f64; 4],
+                frame: [u32; 2],
+            ) -> Result<Vec<AxNode>, String> {
                 self.inner.tree(target, region, frame)
             }
             fn act(
@@ -1993,10 +1984,15 @@ mod tests {
             }
         }
 
-        let target = TargetBinding { pid: 4242, start_time: 1 };
+        let target = TargetBinding {
+            pid: 4242,
+            start_time: 1,
+        };
         let (client_end, mut brain_end) = mem_pair();
         let (mut backends, h) = fakes::backends(Some(target));
-        let ax_err = Rc::new(RefCell::new(Some("bad_command: element has no press action".to_string())));
+        let ax_err = Rc::new(RefCell::new(Some(
+            "bad_command: element has no press action".to_string(),
+        )));
         backends.ax = Box::new(ScriptedAx {
             inner: FakeAccessibility {
                 tree: h.tree.clone(),
@@ -2053,7 +2049,8 @@ mod tests {
         while brain_end.recv(Duration::from_millis(20)).unwrap().is_some() {}
 
         let mut send_cmds = |c: &mut Client<_>, cmds: Value| {
-            let msg = json!({"type": "computer.commands", "id": "b2", "session": "s1", "ts": 2.0, "data": {"cmds": cmds}});
+            let msg =
+                json!({"type": "computer.commands", "id": "b2", "session": "s1", "ts": 2.0, "data": {"cmds": cmds}});
             brain_end.send_text(msg.to_string()).unwrap();
             c.pump(Duration::from_millis(200)).unwrap();
             let Some(Incoming::Text(raw)) = brain_end.recv(Duration::from_millis(200)).unwrap() else {
@@ -2116,7 +2113,11 @@ mod tests {
         );
         assert_eq!(
             calls[3],
-            (vec![PlannedEvent::Unicode { text: "cats".into() }], Mode::Drive, Some(target))
+            (
+                vec![PlannedEvent::Unicode { text: "cats".into() }],
+                Mode::Drive,
+                Some(target)
+            )
         );
         drop(calls);
 
@@ -2131,7 +2132,10 @@ mod tests {
         let (gx_moved, gy_moved) = mapping.to_global(256, 135).unwrap();
         assert_eq!(
             input_calls.borrow().last().unwrap().0[0],
-            PlannedEvent::MouseMove { x: gx_moved, y: gy_moved }
+            PlannedEvent::MouseMove {
+                x: gx_moved,
+                y: gy_moved
+            }
         );
 
         h.tree.borrow_mut()[0].rect = [220, 100, 100, 60];
@@ -2177,10 +2181,16 @@ mod tests {
         while let Ok(Some(Incoming::Text(s))) = st.recv(Duration::from_millis(50)) {
             got.push(serde_json::from_str::<Value>(&s).unwrap());
         }
-        let nack = got.iter().find(|v| v["type"] == json!(ev::INPUT_NACK)).expect("expected input.nack");
+        let nack = got
+            .iter()
+            .find(|v| v["type"] == json!(ev::INPUT_NACK))
+            .expect("expected input.nack");
         assert_eq!(nack["data"]["scope"], json!("escape"));
         assert_eq!(nack["data"]["cmd_ids"], json!(["q1"]));
-        let res = got.iter().find(|v| v["type"] == json!(ev::COMMAND_RESULTS)).expect("expected command.results");
+        let res = got
+            .iter()
+            .find(|v| v["type"] == json!(ev::COMMAND_RESULTS))
+            .expect("expected command.results");
         assert_eq!(res["data"]["results"][0]["cmd_id"], json!("q1"));
         assert_eq!(res["data"]["results"][0]["ok"], json!(false));
     }

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use serde_json::json;
 use voxis_client_core::protocol::{
     BrainEvent, ClockReport, Commands, ConfirmReply, ConfirmRequest, ErrorEvent, LabelUpdated, LiveActivity, LiveState,
     LiveTranscript, Mode, Say, SessionCreated, Speaker, TaskUpdated, WireCommand,
@@ -25,14 +26,11 @@ use voxis_windows::ui::state::{
     apply_live_error, apply_models_detected, apply_overlay_ui_event, apply_status_changed, apply_update_checked,
     apply_update_staged,
 };
-use voxis_windows::ui::store::{
-    AppSettings, HistoryStore, KeyVerdict, MemoryStore, ModelProbeResult, OnboardingStep,
-};
+use voxis_windows::ui::store::{AppSettings, HistoryStore, KeyVerdict, MemoryStore, ModelProbeResult, OnboardingStep};
 use voxis_windows::ui::theme::{BuddyState, Palette};
 use voxis_windows::updater_core::{CheckStatus, DownloadedAsset, sha256_hex};
 use voxis_windows::win;
 use voxis_windows::win::updater::verify_staged_download;
-use serde_json::json;
 
 struct TempDir {
     path: PathBuf,
@@ -578,8 +576,16 @@ fn hands_free_voice_live_vad_completes_utterance_and_honors_cooldown() {
     assert!(ended.end_talk);
     assert!(!model.listening);
     assert_eq!(model.live_detail.as_deref(), Some("Thinking..."));
-    assert!(!tracker.step_vad(&mut model, false, t_done + Duration::from_millis(30), || 0.0).begin_talk);
-    assert!(tracker.step_vad(&mut model, false, t_done + Duration::from_millis(80), || 0.0).begin_talk);
+    assert!(
+        !tracker
+            .step_vad(&mut model, false, t_done + Duration::from_millis(30), || 0.0)
+            .begin_talk
+    );
+    assert!(
+        tracker
+            .step_vad(&mut model, false, t_done + Duration::from_millis(80), || 0.0)
+            .begin_talk
+    );
 
     tracker.stop_all();
     assert!(!tracker.live_wanted);

@@ -20,7 +20,7 @@ def test_macro_crud_button_uniqueness_and_edge_detection(tmp_path, monkeypatch):
 
     r1 = win_mouse.save_macro("trading", ['open "Groww in OS neo"'], "mouse5")
     assert r1["ok"] is True and r1["macro"]["button"] == "xbutton2"
-    r2 = win_mouse.save_macro("bad btn", ['press enter'], "powerbtn")
+    r2 = win_mouse.save_macro("bad btn", ["press enter"], "powerbtn")
     assert r2["ok"] is False
     r_bad_cmd = win_mouse.save_macro("bad cmd", ["rm -rf /"], "mouse4")
     assert r_bad_cmd["ok"] is False
@@ -53,7 +53,9 @@ def test_live_mouse_macro_tool_runs_and_lists(tmp_path, monkeypatch):
     monkeypatch.setattr(agent, "tool_act", fake_act)
 
     async def run():
-        b = await agent.tool_mouse_macro(op="bind_macro", name="grow", button="mouse4", lines=['open "Groww in OS neo"'])
+        b = await agent.tool_mouse_macro(
+            op="bind_macro", name="grow", button="mouse4", lines=['open "Groww in OS neo"']
+        )
         assert b["ok"] is True
         ls = await agent.tool_mouse_macro(op="list_macros")
         assert ls["ok"] is True and ls["macros"][0]["name"] == "grow"

@@ -162,7 +162,11 @@ def _load_unlocked(path: Path) -> list[dict[str, Any]]:
     except (OSError, ValueError):
         return []
     rows = data.get("macros") if isinstance(data, dict) else None
-    out = [r for r in rows if isinstance(r, dict) and r.get("name") and isinstance(r.get("lines"), list)] if isinstance(rows, list) else []
+    out = (
+        [r for r in rows if isinstance(r, dict) and r.get("name") and isinstance(r.get("lines"), list)]
+        if isinstance(rows, list)
+        else []
+    )
     _CACHE[rp] = (sig, [dict(m, lines=list(m["lines"])) for m in out])
     return out
 
@@ -215,7 +219,10 @@ def save_macro(name: str, lines: list[str], button: str = "", *, path: Path | No
                 return {"ok": False, "error": f"invalid macro command {line!r}"}
     btn = normalize_button(button)
     if (button or "").strip() and btn is None:
-        return {"ok": False, "error": f"unsupported button {button!r} (use xbutton1/mouse4, xbutton2/mouse5, or middle)"}
+        return {
+            "ok": False,
+            "error": f"unsupported button {button!r} (use xbutton1/mouse4, xbutton2/mouse5, or middle)",
+        }
     p = Path(path) if path is not None else default_macros_path()
     key = _norm_name(clean_name)
     entry = {"name": clean_name, "button": btn, "lines": clean_lines}

@@ -248,7 +248,10 @@ fn pace_mouse_actions(events: &[PlannedEvent]) -> Vec<PlannedEvent> {
                     out.push(ev.clone());
                 }
                 last_pos = Some((x, y));
-                if matches!(next, Some(PlannedEvent::MouseDown { .. } | PlannedEvent::MouseUp { .. })) {
+                if matches!(
+                    next,
+                    Some(PlannedEvent::MouseDown { .. } | PlannedEvent::MouseUp { .. })
+                ) {
                     out.push(PlannedEvent::Sleep {
                         ms: MOUSE_HOVER_SETTLE_MS,
                     });
@@ -257,7 +260,10 @@ fn pace_mouse_actions(events: &[PlannedEvent]) -> Vec<PlannedEvent> {
             PlannedEvent::MouseDown { .. } => {
                 held_mouse = true;
                 out.push(ev.clone());
-                if matches!(next, Some(PlannedEvent::MouseUp { .. } | PlannedEvent::MouseMove { .. })) {
+                if matches!(
+                    next,
+                    Some(PlannedEvent::MouseUp { .. } | PlannedEvent::MouseMove { .. })
+                ) {
                     out.push(PlannedEvent::Sleep {
                         ms: MOUSE_CLICK_DWELL_MS,
                     });
@@ -266,7 +272,10 @@ fn pace_mouse_actions(events: &[PlannedEvent]) -> Vec<PlannedEvent> {
             PlannedEvent::MouseUp { .. } => {
                 held_mouse = false;
                 out.push(ev.clone());
-                if matches!(next, Some(PlannedEvent::MouseDown { .. } | PlannedEvent::MouseUp { .. })) {
+                if matches!(
+                    next,
+                    Some(PlannedEvent::MouseDown { .. } | PlannedEvent::MouseUp { .. })
+                ) {
                     out.push(PlannedEvent::Sleep {
                         ms: MOUSE_HOVER_SETTLE_MS,
                     });
@@ -305,7 +314,10 @@ fn is_ctrl_w(events: &[PlannedEvent]) -> bool {
                 has_ctrl = true;
             } else if k == "w" {
                 has_w = true;
-            } else if matches!(k.as_str(), "alt" | "option" | "rightalt" | "rightoption" | "shift" | "rightshift") {
+            } else if matches!(
+                k.as_str(),
+                "alt" | "option" | "rightalt" | "rightoption" | "shift" | "rightshift"
+            ) {
                 has_other_mod = true;
             }
         }

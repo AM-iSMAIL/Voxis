@@ -135,7 +135,9 @@ def _http_get(url: str) -> str:
         resp = client.get(url)
         resp.raise_for_status()
         return resp.text
-    req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "application/json, application/xml, text/xml"})
+    req = urllib.request.Request(
+        url, headers={"User-Agent": _UA, "Accept": "application/json, application/xml, text/xml"}
+    )
     with urllib.request.urlopen(req, timeout=_TIMEOUT_S) as resp:
         return resp.read().decode("utf-8", "replace")
 
@@ -442,7 +444,9 @@ def compute_holding_advice(
             reason = f"intraday trend intact (score {dir_score}, {pnl_pct:+.2f}%)"
         elif pnl_pct >= 0.5 and dir_score < 2:
             action, conf = "TIGHTEN STOP", "Medium"
-            suggested_stop = be_price if is_long and vwap and be_price >= vwap else (round(vwap, 2) if vwap else be_price)
+            suggested_stop = (
+                be_price if is_long and vwap and be_price >= vwap else (round(vwap, 2) if vwap else be_price)
+            )
             duration = "Trail stop to lock gains; reassess in 15–30 min"
             reason = f"profit {pnl_pct:+.2f}% with fading momentum (score {dir_score})"
         else:
@@ -462,7 +466,11 @@ def compute_holding_advice(
             if days_held is not None and days_held >= 10:
                 duration = f"Review position — trend intact after {elapsed}; trail stop vs {anchor}"
             else:
-                duration = f"Hold swing (1–2 weeks) while daily trend holds above {anchor}" if is_long else f"Hold swing while trend stays below {anchor}"
+                duration = (
+                    f"Hold swing (1–2 weeks) while daily trend holds above {anchor}"
+                    if is_long
+                    else f"Hold swing while trend stays below {anchor}"
+                )
             reason = f"delivery trend constructive (score {dir_score}, {pnl_pct:+.2f}%)"
         elif pnl_pct >= 2.0 and dir_score <= 1:
             action, conf = "TIGHTEN STOP", "Medium"
@@ -556,7 +564,13 @@ def analyze_stock(
         "news": f"https://news.google.com/rss/search?q={urllib.parse.quote(sym)}+NSE+stock+when:14d&hl=en-IN&gl=IN&ceid=IN:en",
     }
 
-    ttls = {"quote": _QUOTE_TTL_S, "book": _QUOTE_TTL_S, "candles": _CANDLE_TTL_S, "nifty_candles": _CANDLE_TTL_S, "news": _NEWS_TTL_S}
+    ttls = {
+        "quote": _QUOTE_TTL_S,
+        "book": _QUOTE_TTL_S,
+        "candles": _CANDLE_TTL_S,
+        "nifty_candles": _CANDLE_TTL_S,
+        "news": _NEWS_TTL_S,
+    }
     use_cache = fetcher is _http_get
     raw: dict[str, str] = {}
     errors: dict[str, str] = {}
@@ -595,7 +609,9 @@ def analyze_stock(
     )
     quote_vwap = float(quote["vwapPrice"]) if quote.get("vwapPrice") else None
     tot_vol = sum(c["vol"] for c in sess)
-    calc_vwap = sum(((c["high"] + c["low"] + c["close"]) / 3.0) * c["vol"] for c in sess) / tot_vol if tot_vol > 0 else None
+    calc_vwap = (
+        sum(((c["high"] + c["low"] + c["close"]) / 3.0) * c["vol"] for c in sess) / tot_vol if tot_vol > 0 else None
+    )
     vwap = quote_vwap or (round(calc_vwap, 2) if calc_vwap else None)
 
     ema9 = _ema(closes, 9)
@@ -606,7 +622,9 @@ def analyze_stock(
     red_vol = sum(c["vol"] for c in sess if c["close"] < c["open"])
     vol_ratio = round(green_vol / red_vol, 2) if red_vol > 0 else (None if green_vol == 0 else 9.99)
 
-    book_info = _compute_book(book_raw) if not is_index else {"bid_qty": 0, "ask_qty": 0, "ratio": None, "note": "index"}
+    book_info = (
+        _compute_book(book_raw) if not is_index else {"bid_qty": 0, "ask_qty": 0, "ratio": None, "note": "index"}
+    )
 
     # Always derive NIFTY50 from its chart candles (Groww's tr_live_prices/NIFTY endpoint can be stale).
     nifty_price = n_candles[-1]["close"] if n_candles else None
@@ -773,7 +791,9 @@ def analyze_stock(
 
 _MAX_ALERTS = 30
 _PRICE_ALERT_PCT = 0.5
-_CHART_HOST_RE = re.compile(r"\b(groww|kite|zerodha|tradingview|upstox|angel\s*one|moneycontrol|yahoo\s+finance)\b", re.I)
+_CHART_HOST_RE = re.compile(
+    r"\b(groww|kite|zerodha|tradingview|upstox|angel\s*one|moneycontrol|yahoo\s+finance)\b", re.I
+)
 _TITLE_SYM_RE = re.compile(r"\b(NSE[:\s]+)?([A-Z][A-Z0-9&-]{1,19})\b")
 _TITLE_STOP = frozenset(
     {
@@ -1056,7 +1076,16 @@ def parse_holdings_csv(csv_text: str) -> tuple[list[dict[str, Any]], list[str]]:
     aliases = {
         "symbol": ("symbol", "trading symbol", "tradingsymbol", "instrument", "nse symbol", "stock symbol", "scrip"),
         "qty": ("qty", "quantity", "shares", "total qty", "available qty", "net qty", "holding qty"),
-        "entry": ("avg price", "average price", "buy avg", "avg cost", "average cost", "entry", "buy price", "cost price"),
+        "entry": (
+            "avg price",
+            "average price",
+            "buy avg",
+            "avg cost",
+            "average cost",
+            "entry",
+            "buy price",
+            "cost price",
+        ),
         "stop": ("stop", "stop loss", "sl"),
         "target": ("target", "tp"),
         "mode": ("mode", "product", "product type"),
@@ -1122,6 +1151,7 @@ def import_holdings_csv(csv_path: str | Path, *, status_path: Path | None = None
     rows, skipped = parse_holdings_csv(text)
     if not rows:
         return {"ok": False, "error": "no valid holdings rows found", "skipped": skipped}
+
     def _apply(st: dict[str, Any]) -> None:
         for item in rows:
             sym = item["symbol"]
@@ -1195,12 +1225,20 @@ def detect_alert_changes(
     prev_target = prev.get("target") if prev_ok and prev.get("target") is not None else target
     if stop is not None and entry is not None and price > 0:
         breached = (price <= stop) if is_long else (price >= stop)
-        prev_breached = prev_price > 0 and prev_stop is not None and ((prev_price <= prev_stop) if is_long else (prev_price >= prev_stop))
+        prev_breached = (
+            prev_price > 0
+            and prev_stop is not None
+            and ((prev_price <= prev_stop) if is_long else (prev_price >= prev_stop))
+        )
         if breached and not prev_breached:
             alerts.append(f"{sym} ESCAPE: price {price} breached stop {stop}")
     if target is not None and entry is not None and price > 0:
         hit = (price >= target) if is_long else (price <= target)
-        prev_hit = prev_price > 0 and prev_target is not None and ((prev_price >= prev_target) if is_long else (prev_price <= prev_target))
+        prev_hit = (
+            prev_price > 0
+            and prev_target is not None
+            and ((prev_price >= prev_target) if is_long else (prev_price <= prev_target))
+        )
         if hit and not prev_hit:
             alerts.append(f"{sym} TARGET HIT: price {price} reached {target}")
 
@@ -1218,7 +1256,9 @@ def detect_alert_changes(
     prev_adv = prev.get("holding_advice") if isinstance(prev.get("holding_advice"), dict) else None
     if cur_adv:
         if cur_adv.get("squareoff_soon") and not (prev_adv and prev_adv.get("squareoff_soon")):
-            alerts.append(f"{sym} square-off warning: {cur_adv['hold_duration']} (suggested stop {cur_adv.get('suggested_stop')})")
+            alerts.append(
+                f"{sym} square-off warning: {cur_adv['hold_duration']} (suggested stop {cur_adv.get('suggested_stop')})"
+            )
         if prev_adv and prev_adv.get("position_action") != cur_adv.get("position_action"):
             alerts.append(
                 f"{sym} action flip: {prev_adv.get('position_action')} -> {cur_adv['position_action']} @ {price} "
@@ -1294,7 +1334,11 @@ def scan_market(
             "sortBy": "NA",
             "sortType": "DESC",
         }
-        raw_json = _http_post_json_cached(_ALL_STOCKS_URL, body, _SCAN_TTL_S) if poster is _http_post_json else poster(_ALL_STOCKS_URL, body)
+        raw_json = (
+            _http_post_json_cached(_ALL_STOCKS_URL, body, _SCAN_TTL_S)
+            if poster is _http_post_json
+            else poster(_ALL_STOCKS_URL, body)
+        )
         payload = json.loads(raw_json)
         total_universe = max(total_universe, int(payload.get("totalRecords") or 0))
         recs = payload.get("records") or []
@@ -1359,7 +1403,9 @@ def scan_market(
     last_ist = last_dt.strftime("%Y-%m-%d %H:%M IST") if last_dt else "unknown"
     age_min = (now_s - latest_ts) / 60.0 if latest_ts > 0 else None
     # Groww all_stocks may stamp tsInMillis at 00:00 IST of the active trading day.
-    same_day_midnight = last_dt is not None and last_dt.date() == now_ist.date() and last_dt.hour == 0 and last_dt.minute == 0
+    same_day_midnight = (
+        last_dt is not None and last_dt.date() == now_ist.date() and last_dt.hour == 0 and last_dt.minute == 0
+    )
     stale = (not market_open) or age_min is None or (age_min > 15.0 and not same_day_midnight)
 
     return {
@@ -1428,7 +1474,7 @@ def record_snapshot(
         seen_set = {_norm_headline(t) for t in seen_list}
         # Seed from previous snapshot titles so upgrading stops RSS flip-flop alerts immediately.
         if prev and isinstance(prev, dict):
-            for n in ((prev.get("signals") or {}).get("news") or []):
+            for n in (prev.get("signals") or {}).get("news") or []:
                 if isinstance(n, dict) and n.get("title"):
                     nt = _norm_headline(n["title"])
                     if nt and nt not in seen_set:
@@ -1443,7 +1489,7 @@ def record_snapshot(
             mode=mode or str(snap.get("mode") or "intraday"),
             seen_titles=seen_set,
         )
-        for n in ((snap.get("signals") or {}).get("news") or []):
+        for n in (snap.get("signals") or {}).get("news") or []:
             if isinstance(n, dict) and n.get("title"):
                 nt = _norm_headline(n["title"])
                 if nt and nt not in seen_set:
@@ -1485,7 +1531,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Voxis read-only NSE stock monitor CLI")
     p.add_argument("--status", action="store_true", help="Print ~/.voxis/nse-status.json")
     p.add_argument("--positions", action="store_true", help="Print bought positions & holding-duration advice")
-    p.add_argument("--scan", action="store_true", help="Scan liquid NSE equities for gainers, losers, active, and breakouts")
+    p.add_argument(
+        "--scan", action="store_true", help="Scan liquid NSE equities for gainers, losers, active, and breakouts"
+    )
     p.add_argument("--limit", type=int, default=5, help="Rows per scanner bucket (default 5)")
     p.add_argument("--size", type=int, default=500, help="Stocks per scan page (max 500)")
     p.add_argument("--pages", type=int, default=1, help="Scan pages (1..3)")

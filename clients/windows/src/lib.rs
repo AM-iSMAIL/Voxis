@@ -28,8 +28,8 @@ pub mod hooks;
 pub mod keys;
 pub mod readiness_core;
 pub mod shell_target;
-pub mod uia;
 pub mod ui;
+pub mod uia;
 pub mod updater_core;
 pub mod winlist;
 

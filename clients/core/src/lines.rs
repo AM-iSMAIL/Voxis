@@ -605,9 +605,7 @@ pub fn strip_links(text: &str) -> String {
             let bytes = inner.as_bytes();
             if bytes.first().is_some_and(u8::is_ascii_alphabetic) {
                 let mut k = 1;
-                while k < bytes.len()
-                    && (bytes[k].is_ascii_alphanumeric() || matches!(bytes[k], b'+' | b'.' | b'-'))
-                {
+                while k < bytes.len() && (bytes[k].is_ascii_alphanumeric() || matches!(bytes[k], b'+' | b'.' | b'-')) {
                     k += 1;
                 }
                 if bytes.get(k) == Some(&b':') {
@@ -733,7 +731,10 @@ fn validate_draw_text(raw: &str, shape: DrawShape) -> Result<String, String> {
 
 fn parse_draw_id(name: &str) -> bool {
     let len = name.len();
-    (1..=24).contains(&len) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    (1..=24).contains(&len)
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 fn parse_draw_options(cmd: &mut DrawCommand, opts: &[String]) -> Result<(), String> {
@@ -775,8 +776,7 @@ fn parse_draw_options(cmd: &mut DrawCommand, opts: &[String]) -> Result<(), Stri
                 ));
             }
         } else if key == "icon" && eq && cmd.shape.takes_icon() {
-            if !(1..=48).contains(&value.len())
-                || !value.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'.'))
+            if !(1..=48).contains(&value.len()) || !value.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'.'))
             {
                 return Err(format!("bad icon '{value}': an SF Symbol name like star.fill"));
             }
@@ -915,7 +915,12 @@ fn parse_draw(shape: DrawShape, rest: &str) -> Result<DrawCommand, String> {
                     return Err(draw_needs(shape).into());
                 }
                 if !in_bounds(nums[0], nums[1]) {
-                    return Err(format!("{} corner {},{} outside screenshot", shape.as_str(), nums[0], nums[1]));
+                    return Err(format!(
+                        "{} corner {},{} outside screenshot",
+                        shape.as_str(),
+                        nums[0],
+                        nums[1]
+                    ));
                 }
                 if nums[2] <= 0 || nums[3] <= 0 {
                     return Err(format!("{} needs positive W H", shape.as_str()));
@@ -1533,10 +1538,7 @@ mod tests {
         assert!(parse("pen 10 10 -20 0").is_err()); // runs negative
         assert!(parse("line 10 10 10 10").is_err()); // zero-length
         assert!(parse("text #1 \"bad\"").is_err()); // text takes coords only
-        let too_many_pts = (0..49)
-            .map(|i| format!("{i} {i}"))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let too_many_pts = (0..49).map(|i| format!("{i} {i}")).collect::<Vec<_>>().join(" ");
         assert!(parse(&format!("stroke {too_many_pts}")).is_err());
         let too_many_moves = (0..65).map(|_| "1 0").collect::<Vec<_>>().join(" ");
         assert!(parse(&format!("pen 0 0 {too_many_moves}")).is_err());

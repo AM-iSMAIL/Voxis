@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
+use serde_json::{Map, Value, json};
 use voxis_client_core::protocol::{DEFAULT_BRAIN_URL, Mode};
 use voxis_client_core::safety::PointerTolerance;
-use serde_json::{Map, Value, json};
 
 use super::super::theme::buddy::CursorSpeed;
 use super::{ModelChoice, ModelPicks, default_profile_dir, to_pretty_json, write_atomic_private};
@@ -358,10 +358,7 @@ impl AppSettings {
             .and_then(Value::as_f64)
             .map(|f| f.clamp(0.0, 1.0))
             .unwrap_or(0.5);
-        s.let_model_see_voxis = v
-            .get("let_model_see_voxis")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        s.let_model_see_voxis = v.get("let_model_see_voxis").and_then(Value::as_bool).unwrap_or(false);
         s.drawing_on = v.get("drawing_on").and_then(Value::as_bool).unwrap_or(true);
         s.drawings_visible = v.get("drawings_visible").and_then(Value::as_bool).unwrap_or(true);
         if let Some(cs) = v.get("cursor_speed").and_then(Value::as_str) {

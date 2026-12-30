@@ -378,7 +378,11 @@ class GeminiLiveSession:
             except ConnectionClosed as exc:
                 abnormal_drop = exc.rcvd is None and getattr(self, "_drop_retries", 0) < 3
                 can_resume = self.state.valid_handle(self._clock())
-                if not self._closed and (can_resume or abnormal_drop) and self.state.reconnect_count < self.config.max_reconnects:
+                if (
+                    not self._closed
+                    and (can_resume or abnormal_drop)
+                    and self.state.reconnect_count < self.config.max_reconnects
+                ):
                     if not can_resume:
                         self._drop_retries = getattr(self, "_drop_retries", 0) + 1
                     if await self._rotate():

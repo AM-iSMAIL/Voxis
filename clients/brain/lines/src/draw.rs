@@ -5,10 +5,10 @@
 
 use std::sync::OnceLock;
 
+use serde_json::{Map, Value, json};
 use voxis_pycompat::pattern::Flags;
 use voxis_pycompat::re::{PyRe, group};
 use voxis_pycompat::text::{self, is_printable, is_printable_char, is_space, len, lower, repr, strip};
-use serde_json::{Map, Value, json};
 
 use crate::commands::{
     Bounds, Command, Elements, Parsed, args, grid_len_to_px, grid_to_px, number, quote, rejected, unquote,

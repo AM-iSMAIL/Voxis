@@ -6,11 +6,11 @@
 
 use std::path::PathBuf;
 
-use voxis_protocol::brain::*;
-use voxis_protocol::{BRAIN_TO_CLIENT, CLIENT_TO_BRAIN};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+use voxis_protocol::brain::*;
+use voxis_protocol::{BRAIN_TO_CLIENT, CLIENT_TO_BRAIN};
 
 fn spec() -> Value {
     let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

@@ -126,12 +126,7 @@ impl ReadinessStatus {
         if version != READINESS_SCHEMA_VERSION {
             return Err(format!("unsupported readiness schema {version}"));
         }
-        let get_str = |k: &str| {
-            val.get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string()
-        };
+        let get_str = |k: &str| val.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
         let get_str_arr = |k: &str| -> Vec<String> {
             val.get(k)
                 .and_then(Value::as_array)
@@ -160,10 +155,16 @@ mod tests {
 
     #[test]
     fn evaluates_windows_mic_consent_registry_states() {
-        assert_eq!(eval_mic_consent(Some("Allow"), Some("Allow"), None), MicConsent::Allowed);
+        assert_eq!(
+            eval_mic_consent(Some("Allow"), Some("Allow"), None),
+            MicConsent::Allowed
+        );
         assert_eq!(eval_mic_consent(Some("Deny"), Some("Allow"), None), MicConsent::Denied);
         assert_eq!(eval_mic_consent(Some("Allow"), Some("Deny"), None), MicConsent::Denied);
-        assert_eq!(eval_mic_consent(Some("Allow"), Some("Allow"), Some(2)), MicConsent::Restricted);
+        assert_eq!(
+            eval_mic_consent(Some("Allow"), Some("Allow"), Some(2)),
+            MicConsent::Restricted
+        );
         assert_eq!(eval_mic_consent(None, None, None), MicConsent::NotAsked);
     }
 

@@ -138,7 +138,10 @@ impl Gate {
             output(format!("consent: accepted with --yes for {whom}"));
         } else {
             let changed = if consent.accepted.is_some() {
-                format!(" The recipients changed since you last accepted: {} is new.", new.join(", "))
+                format!(
+                    " The recipients changed since you last accepted: {} is new.",
+                    new.join(", ")
+                )
             } else {
                 String::new()
             };

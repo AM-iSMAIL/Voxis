@@ -8,8 +8,7 @@ use std::sync::{Mutex, Once, OnceLock};
 use std::time::Duration;
 
 use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSessionManager,
-    GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+    GlobalSystemMediaTransportControlsSessionManager, GlobalSystemMediaTransportControlsSessionPlaybackStatus,
 };
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 
@@ -58,27 +57,25 @@ fn query_smtc(manager: &GlobalSystemMediaTransportControlsSessionManager) -> Opt
 fn start_poller() {
     static START: Once = Once::new();
     START.call_once(|| {
-        let _ = std::thread::Builder::new()
-            .name("voxis-smtc".into())
-            .spawn(|| {
-                // SAFETY: initialize this dedicated worker thread in MTA; ignore if already initialized.
-                let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
-                let mut manager: Option<GlobalSystemMediaTransportControlsSessionManager> = None;
-                loop {
-                    if manager.is_none() {
-                        manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-                            .ok()
-                            .and_then(|op| op.join().ok());
-                    }
-                    let fresh = manager.as_ref().and_then(query_smtc);
-                    if let Ok(mut guard) = slot().lock()
-                        && *guard != fresh
-                    {
-                        *guard = fresh;
-                    }
-                    std::thread::sleep(POLL_INTERVAL);
+        let _ = std::thread::Builder::new().name("voxis-smtc".into()).spawn(|| {
+            // SAFETY: initialize this dedicated worker thread in MTA; ignore if already initialized.
+            let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+            let mut manager: Option<GlobalSystemMediaTransportControlsSessionManager> = None;
+            loop {
+                if manager.is_none() {
+                    manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+                        .ok()
+                        .and_then(|op| op.join().ok());
                 }
-            });
+                let fresh = manager.as_ref().and_then(query_smtc);
+                if let Ok(mut guard) = slot().lock()
+                    && *guard != fresh
+                {
+                    *guard = fresh;
+                }
+                std::thread::sleep(POLL_INTERVAL);
+            }
+        });
     });
 }
 

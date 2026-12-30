@@ -161,7 +161,7 @@ def test_the_build_pins_the_ui_extension_and_passes_the_license():
 
 
 def test_both_clients_and_crlf_launchers_ship():
-    assert '--bin voxis-windows --bin voxis-app' in SCRIPT
+    assert "--bin voxis-windows --bin voxis-app" in SCRIPT
     assert 'foreach ($BinName in @("voxis-windows.exe", "voxis-app.exe"))' in SCRIPT
     assert 'foreach ($Launcher in @("voxis.cmd", "voxis-brain.cmd", "bin\\voxis-brain.cmd"))' in SCRIPT
     assert '($Text -replace "`r?`n", "`r`n")' in SCRIPT, "launchers are written with CRLF"

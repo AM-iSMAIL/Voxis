@@ -1925,11 +1925,15 @@ class Brain:
                         partial = None
                         for prefix in ('say "', 'answer "'):
                             if buf.startswith(prefix):
-                                body = buf[len(prefix):]
+                                body = buf[len(prefix) :]
                                 if '"' not in body:
-                                    partial = body.replace('\\n', '\n').replace('\\"', '"').replace('\\\\', '\\')
+                                    partial = body.replace("\\n", "\n").replace('\\"', '"').replace("\\\\", "\\")
                                 break
-                        if partial and partial != last_stream_txt and (now - last_stream_emit >= 0.04 or chunk.endswith((" ", ".", ",", "!", "?"))):
+                        if (
+                            partial
+                            and partial != last_stream_txt
+                            and (now - last_stream_emit >= 0.04 or chunk.endswith((" ", ".", ",", "!", "?")))
+                        ):
                             last_stream_emit = now
                             last_stream_txt = partial
                             self.on_stream_text(partial)

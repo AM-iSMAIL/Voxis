@@ -278,7 +278,8 @@ pub fn element_table(roots: &[AxNode], binding: TargetBinding, frame: [u32; 2]) 
             return; // the whole subtree
         }
         let (cx, cy) = (n.rect[0] + n.rect[2] / 2, n.rect[1] + n.rect[3] / 2);
-        let inside = n.rect[2] > 0 && n.rect[3] > 0 && cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
+        let inside =
+            n.rect[2] > 0 && n.rect[3] > 0 && cx >= 0 && cy >= 0 && cx < frame[0] as i64 && cy < frame[1] as i64;
         let group = if CONTROLS.contains(&n.role.as_str()) {
             Some(if n.enabled { 0 } else { 1 })
         } else if CONTENT.contains(&n.role.as_str()) {
@@ -340,9 +341,10 @@ pub fn display_at_point(displays: &[DisplayInfo], x: f64, y: f64) -> Option<u32>
     if displays.is_empty() {
         return None;
     }
-    if let Some(d) = displays.iter().find(|d| {
-        x >= d.origin[0] && x < d.origin[0] + d.width_pt && y >= d.origin[1] && y < d.origin[1] + d.height_pt
-    }) {
+    if let Some(d) = displays
+        .iter()
+        .find(|d| x >= d.origin[0] && x < d.origin[0] + d.width_pt && y >= d.origin[1] && y < d.origin[1] + d.height_pt)
+    {
         return Some(d.id);
     }
     displays
@@ -642,7 +644,10 @@ mod tests {
         assert_eq!(display_at_point(&displays, -2600.0, 100.0), Some(2));
         assert_eq!(resolve_display(None, None, Some((-100.0, 300.0)), &displays, &[]), 2);
         assert_eq!(resolve_display(Some(1), None, Some((-100.0, 300.0)), &displays, &[]), 1);
-        assert_eq!(resolve_display(Some(99), None, Some((-100.0, 300.0)), &displays, &[]), 2);
+        assert_eq!(
+            resolve_display(Some(99), None, Some((-100.0, 300.0)), &displays, &[]),
+            2
+        );
 
         let win_on_2 = [WindowInfo {
             owner: APP,

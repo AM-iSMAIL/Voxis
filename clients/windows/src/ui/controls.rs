@@ -345,7 +345,12 @@ pub fn paint_segmented(
     let pad = 4.0;
     let seg_w = (rect.w - pad * 2.0) / options.len() as f32;
     for (idx, &(arg, label, enabled)) in options.iter().enumerate() {
-        let sr = FRect::new(rect.x + pad + idx as f32 * seg_w, rect.y + pad, seg_w, rect.h - pad * 2.0);
+        let sr = FRect::new(
+            rect.x + pad + idx as f32 * seg_w,
+            rect.y + pad,
+            seg_w,
+            rect.h - pad * 2.0,
+        );
         let active = arg == selected_arg;
         if active {
             let sr_rad = (outer_rad - pad).max(4.0);
@@ -486,7 +491,14 @@ pub fn paint_dropdown_menu(
     }
 }
 
-pub fn paint_step_glyph(p: &Painter<'_>, pal: &Palette, cx: f32, cy: f32, status: super::store::StepStatus, _time: f64) {
+pub fn paint_step_glyph(
+    p: &Painter<'_>,
+    pal: &Palette,
+    cx: f32,
+    cy: f32,
+    status: super::store::StepStatus,
+    _time: f64,
+) {
     use super::store::StepStatus;
     match status {
         StepStatus::Todo => {

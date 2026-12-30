@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
 use voxis_client_core::backend::{Accessibility, AxAction, Capture, Input};
 use voxis_client_core::plan::PlannedEvent;
 use voxis_client_core::privacy::{CaptureScope, ProcessProbe, TargetBinding, element_table, plan_capture};
@@ -25,7 +26,6 @@ use voxis_linux::ax::AtspiAx;
 use voxis_linux::monitor::ChannelMonitor;
 use voxis_linux::proc::ProcProbe;
 use voxis_linux::x11::{X11, X11Capture, XTestInput, start_monitor};
-use serde_json::Value;
 
 fn enabled() -> bool {
     if std::env::var("VOXIS_LINUX_E2E").as_deref() == Ok("1") {
@@ -224,6 +224,13 @@ fn xvfb_end_to_end() {
             fake: false,
             seconds: 20,
             yes: false,
+            allow_drive: false,
+            confirm: false,
+            display: None,
+            max_width: None,
+            no_draw: false,
+            voice: false,
+            live: false,
         };
         assert!(real.monitor.is_some(), "the XInput2 monitor started");
         let monitor = voxis_linux::require_monitor(Mode::DryRun, real.monitor).unwrap();

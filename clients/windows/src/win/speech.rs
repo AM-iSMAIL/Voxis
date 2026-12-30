@@ -10,8 +10,8 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use windows::Win32::Media::Speech::{
-    ISpObjectToken, ISpObjectTokenCategory, ISpVoice, SPCAT_VOICES, SPF_ASYNC, SPF_IS_NOT_XML,
-    SPF_PURGEBEFORESPEAK, SPVOICESTATUS, SpObjectTokenCategory, SpVoice,
+    ISpObjectToken, ISpObjectTokenCategory, ISpVoice, SPCAT_VOICES, SPF_ASYNC, SPF_IS_NOT_XML, SPF_PURGEBEFORESPEAK,
+    SPVOICESTATUS, SpObjectTokenCategory, SpVoice,
 };
 use windows::Win32::Networking::WinHttp::{
     INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD,
@@ -188,7 +188,10 @@ impl WinSpeech {
         {
             return Some(k);
         }
-        creds::get("OPENAI_API_KEY").ok().flatten().filter(|k| !k.trim().is_empty())
+        creds::get("OPENAI_API_KEY")
+            .ok()
+            .flatten()
+            .filter(|k| !k.trim().is_empty())
     }
 
     /// Enumerate installed SAPI5 voices on this Windows machine.
@@ -216,17 +219,11 @@ impl WinSpeech {
         if trimmed.is_empty() {
             return;
         }
-        let prefs = self
-            .prefs
-            .lock()
-            .map(|p| p.clone())
-            .unwrap_or_default();
+        let prefs = self.prefs.lock().map(|p| p.clone()).unwrap_or_default();
         if !ignore_disabled && !prefs.enabled {
             return;
         }
-        if !interrupt
-            && let Ok(mut last) = self.last_spoken.lock()
-        {
+        if !interrupt && let Ok(mut last) = self.last_spoken.lock() {
             let now = Instant::now();
             if let Some((prev, at)) = last.as_ref()
                 && prev == trimmed
@@ -358,8 +355,7 @@ fn run_sapi_thread(
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     let still_speaking = voice.as_ref().is_some_and(|v| {
                         let mut st = SPVOICESTATUS::default();
-                        unsafe { v.GetStatus(&mut st, std::ptr::null_mut()) }.is_ok()
-                            && st.dwRunningState == 2
+                        unsafe { v.GetStatus(&mut st, std::ptr::null_mut()) }.is_ok() && st.dwRunningState == 2
                     });
                     if !still_speaking {
                         sapi_busy = false;
@@ -563,8 +559,7 @@ fn stream_openai_tts(
             0,
         )
         .map_err(|e| format!("winhttp send: {e}"))?;
-        WinHttpReceiveResponse(request.0, std::ptr::null_mut())
-            .map_err(|e| format!("winhttp response: {e}"))?;
+        WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|e| format!("winhttp response: {e}"))?;
 
         let mut status_code = 0u32;
         let mut status_len = size_of::<u32>() as u32;

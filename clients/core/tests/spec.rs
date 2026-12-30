@@ -5,10 +5,10 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+use serde_json::{Value, json};
 use voxis_client_core::media::HEADER_BYTES;
 use voxis_client_core::privacy::{AxNode, CaptureScope, TargetBinding, element_table};
 use voxis_client_core::protocol::*;
-use serde_json::{Value, json};
 
 fn spec() -> Value {
     let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -230,7 +230,13 @@ fn client_payloads_fit_the_spec() {
             spoken: Some(false),
         },
     );
-    keys_fit(&s, "MemorySet", &MemorySet { text: "prefer ctrl+s".into() });
+    keys_fit(
+        &s,
+        "MemorySet",
+        &MemorySet {
+            text: "prefer ctrl+s".into(),
+        },
+    );
     let step = RoutineStep {
         action: RoutineAction::Press,
         role: Some("button".into()),
@@ -291,7 +297,10 @@ fn parses_all_15_brain_events_with_protocol_v1_fields() {
             ev::SESSION_CREATED,
             json!({"session": "s1", "brain": "voxis/1.0", "capabilities": ["draw", "routines"], "routines": true}),
         ),
-        (ev::LABEL_UPDATED, json!({"label": "Working", "detail": "Clicking Save"})),
+        (
+            ev::LABEL_UPDATED,
+            json!({"label": "Working", "detail": "Clicking Save"}),
+        ),
         (
             ev::COMMANDS,
             json!({

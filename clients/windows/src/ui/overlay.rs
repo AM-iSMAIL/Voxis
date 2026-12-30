@@ -1241,7 +1241,11 @@ fn wave_color(u: f32, shift: f32) -> Rgba {
         let (p0, c0) = w[0];
         let (p1, c1) = w[1];
         if x <= p1 {
-            let t = if (p1 - p0).abs() < 1e-4 { 0.0 } else { (x - p0) / (p1 - p0) };
+            let t = if (p1 - p0).abs() < 1e-4 {
+                0.0
+            } else {
+                (x - p0) / (p1 - p0)
+            };
             return lerp_rgba(c0, c1, t);
         }
     }
@@ -1313,8 +1317,18 @@ pub fn paint_voice_bar(
     let start_x = (surface_w - span) * 0.5;
     let base_y = surface_h - VOICE_BAR_PAD - 14.0;
     let max_rise = (VOICE_BAR_H - 28.0).max(16.0);
-    let shift = if reduce_motion { 0.0 } else { (time * 1.1).sin() as f32 * 0.028 };
-    let intensity = if speaking { 1.0 } else if listening { 0.88 + level.clamp(0.0, 1.0) * 0.12 } else { 0.72 };
+    let shift = if reduce_motion {
+        0.0
+    } else {
+        (time * 1.1).sin() as f32 * 0.028
+    };
+    let intensity = if speaking {
+        1.0
+    } else if listening {
+        0.88 + level.clamp(0.0, 1.0) * 0.12
+    } else {
+        0.72
+    };
 
     let heights = voice_bar_heights(time, listening, speaking, level, reduce_motion);
     let mut pts = [(0.0f32, 0.0f32, 0.0f32); VOICE_BAR_COUNT];
@@ -1326,8 +1340,20 @@ pub fn paint_voice_bar(
     // Soft atmospheric reflection glow beneath the crest (cyan left, violet right)
     let cx = surface_w * 0.5;
     let glow_r = 95.0 + intensity * 35.0;
-    p.fill_ellipse(cx - 28.0, base_y - 2.0, glow_r * 0.85, 16.0, Rgba::hex_alpha(0x06B6D4, 0.07 * intensity));
-    p.fill_ellipse(cx + 28.0, base_y - 2.0, glow_r * 0.85, 16.0, Rgba::hex_alpha(0x8B5CF6, 0.07 * intensity));
+    p.fill_ellipse(
+        cx - 28.0,
+        base_y - 2.0,
+        glow_r * 0.85,
+        16.0,
+        Rgba::hex_alpha(0x06B6D4, 0.07 * intensity),
+    );
+    p.fill_ellipse(
+        cx + 28.0,
+        base_y - 2.0,
+        glow_r * 0.85,
+        16.0,
+        Rgba::hex_alpha(0x8B5CF6, 0.07 * intensity),
+    );
 
     // 4 layered anti-aliased strokes: wide aura -> soft halo -> neon body -> white-hot core
     for (width, alpha_mul, y_off, core_mix) in [
@@ -1344,7 +1370,11 @@ pub fn paint_voice_bar(
             let center_boost = (-(um - 0.5) * (um - 0.5) / 0.035).exp();
             let base = wave_color(um, shift);
             let c = if core_mix > 0.0 {
-                lerp_rgba(base, Rgba::hex_alpha(0xFFFFFF, base.a as f32 / 255.0), core_mix * center_boost)
+                lerp_rgba(
+                    base,
+                    Rgba::hex_alpha(0xFFFFFF, base.a as f32 / 255.0),
+                    core_mix * center_boost,
+                )
             } else {
                 base
             };
@@ -2103,8 +2133,7 @@ impl OverlayHost {
                         .as_ref()
                         .is_none_or(|s| s.width_px != sw_px as u32 || s.height_px != sh_px as u32)
                     {
-                        self.voice_bar_surface =
-                            self.engine.create_surface(sw_px as u32, sh_px as u32, mon.scale).ok();
+                        self.voice_bar_surface = self.engine.create_surface(sw_px as u32, sh_px as u32, mon.scale).ok();
                     }
                     if let Some(vs) = self.voice_bar_surface.as_mut() {
                         vs.begin_draw();

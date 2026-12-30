@@ -883,7 +883,16 @@ mod tests {
         use serde_json::json;
 
         let (url, brain) = stub_brain(anthropic_brain());
-        let a = parse_args(&s(&["--brain", &url, "--mode", "drive", "--allow-drive", "--text", "hi"])).unwrap();
+        let a = parse_args(&s(&[
+            "--brain",
+            &url,
+            "--mode",
+            "drive",
+            "--allow-drive",
+            "--text",
+            "hi",
+        ]))
+        .unwrap();
         let mut out = Vec::new();
         run_with_output("test", &a, fakes::backends(None).0, RunHooks::fake(), |l| out.push(l)).unwrap();
         let got = brain.join().unwrap();
@@ -901,13 +910,19 @@ mod tests {
             .unwrap();
         c.start(Duration::from_secs(1)).unwrap();
         c.start_live(None, true).unwrap();
-        let recv_text = |m: &mut crate::transport::MemTransport| match m.recv(Duration::from_secs(1)).unwrap().unwrap() {
+        let recv_text = |m: &mut crate::transport::MemTransport| match m.recv(Duration::from_secs(1)).unwrap().unwrap()
+        {
             crate::transport::Incoming::Text(t) => serde_json::from_str::<serde_json::Value>(&t).unwrap(),
             other => panic!("expected text, got {other:?}"),
         };
         let create_msg = recv_text(&mut brain_mem);
         let live_msg = recv_text(&mut brain_mem);
-        assert!(create_msg["data"]["capabilities"].as_array().unwrap().contains(&json!("live")));
+        assert!(
+            create_msg["data"]["capabilities"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("live"))
+        );
         assert_eq!(live_msg["type"], json!(ev::LIVE_START));
         assert_eq!(live_msg["data"]["speak"], json!(true));
     }

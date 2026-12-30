@@ -171,13 +171,7 @@ fn append_session_log(kind: &str, line: &str) {
 }
 
 /// Syncs bottom-center voice equalizer state into `OverlayShared` without extra allocations.
-fn sync_voice_bar_overlay(
-    shared: &Arc<Mutex<OverlayShared>>,
-    live: bool,
-    listening: bool,
-    speaking: bool,
-    level: f32,
-) {
+fn sync_voice_bar_overlay(shared: &Arc<Mutex<OverlayShared>>, live: bool, listening: bool, speaking: bool, level: f32) {
     if let Ok(mut g) = shared.lock() {
         let active = live || listening || speaking;
         let changed = g.voice_live != active
@@ -1520,9 +1514,14 @@ impl RuntimeHost {
         }
         // If another Voxis dialog currently owns foreground, minimize it so Drive/Live keys never hit self.
         let fg = unsafe { GetForegroundWindow() };
-        for w in [&self.win_onboarding, &self.win_settings, &self.win_history, &self.win_disclosure]
-            .into_iter()
-            .flatten()
+        for w in [
+            &self.win_onboarding,
+            &self.win_settings,
+            &self.win_history,
+            &self.win_disclosure,
+        ]
+        .into_iter()
+        .flatten()
         {
             if w.hwnd() == fg && !unsafe { IsIconic(w.hwnd()) }.as_bool() {
                 unsafe {

@@ -289,7 +289,9 @@ def test_live_start_normalizes_bare_gemini_live_spec(monkeypatch):
     monkeypatch.setattr(live_mod, "make_backend", fake_make_backend)
 
     async def run():
-        s = Session(Config(stt="openai:gpt-4o-mini-transcribe", decider="local", live_provider="gemini-live:gemini-live-1"))
+        s = Session(
+            Config(stt="openai:gpt-4o-mini-transcribe", decider="local", live_provider="gemini-live:gemini-live-1")
+        )
         events = []
 
         async def emit(kind, **data):

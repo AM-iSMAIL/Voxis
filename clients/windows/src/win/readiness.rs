@@ -8,13 +8,13 @@ use voxis_client_core::backend::Capture;
 use windows::Graphics::Capture::GraphicsCaptureSession;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken};
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
-use windows::Win32::System::Com::CoTaskMemFree;
 use windows::core::PCWSTR;
 
 use super::{audio, capture, creds};
@@ -222,7 +222,8 @@ pub fn check_readiness() -> ReadinessStatus {
     let microphone = mic_consent();
     let mic_devices = audio::list_capture_devices();
     let (model_key, provider) = check_model_key();
-    let problems = ReadinessStatus::compute_problems(capture_available, microphone, !mic_devices.is_empty(), &model_key);
+    let problems =
+        ReadinessStatus::compute_problems(capture_available, microphone, !mic_devices.is_empty(), &model_key);
 
     ReadinessStatus {
         version: READINESS_SCHEMA_VERSION,

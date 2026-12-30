@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use voxis_client_core::protocol::TaskUpdated;
 use serde_json::{Map, Value, json};
+use voxis_client_core::protocol::TaskUpdated;
 
 use super::{to_pretty_json, utc_now_iso, write_atomic_private};
 
@@ -204,12 +204,7 @@ impl MemoryStore {
             let notes: Vec<&str> = c.notes.iter().map(|e| e.text.as_str()).collect();
             lines.push(format!("Known context: {}", notes.join(" | ")));
         }
-        let open_todos: Vec<&str> = c
-            .todos
-            .iter()
-            .filter(|e| !e.done)
-            .map(|e| e.text.as_str())
-            .collect();
+        let open_todos: Vec<&str> = c.todos.iter().filter(|e| !e.done).map(|e| e.text.as_str()).collect();
         if !open_todos.is_empty() {
             lines.push(format!("Open todos: {}", open_todos.join(" | ")));
         }

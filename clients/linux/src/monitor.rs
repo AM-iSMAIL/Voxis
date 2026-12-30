@@ -194,10 +194,7 @@ mod tests {
         assert_eq!(bind_error(bind.clone(), DEFAULT_APP_ID, &Ok(())), bind);
         let e = bind_error(bind, "ai.voxis.app", &Err("App info not found".into()));
         assert!(e.starts_with("An app id is required; registering"), "{e}");
-        assert!(
-            e.contains("ai.voxis.app.desktop") && e.contains("VOXIS_APP_ID"),
-            "{e}"
-        );
+        assert!(e.contains("ai.voxis.app.desktop") && e.contains("VOXIS_APP_ID"), "{e}");
     }
     use voxis_client_core::safety::{Decision, InputArbiter};
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -43,7 +44,10 @@ def test_parse_candles_diffs_intraday_volume_per_ist_day_and_handles_null_index_
 
 def test_analyze_stock_computes_all_6_signals_and_avoids_stale_nifty_quote():
     base = int(datetime(2026, 12, 24, 10, 0, tzinfo=nse_market.IST).timestamp())
-    stock_candles = [[base + i * 300, 100 + i * 0.5, 101 + i * 0.5, 99.8 + i * 0.5, 100.4 + i * 0.5, (i + 1) * 1000] for i in range(25)]
+    stock_candles = [
+        [base + i * 300, 100 + i * 0.5, 101 + i * 0.5, 99.8 + i * 0.5, 100.4 + i * 0.5, (i + 1) * 1000]
+        for i in range(25)
+    ]
     nifty_candles = [[base + i * 300, 25000 + i, 25005 + i, 24998 + i, 25002 + i, None] for i in range(25)]
     now_ts = base + 25 * 300 + 60  # 1 min after last candle, during market hours
 
@@ -78,7 +82,10 @@ def test_analyze_stock_computes_all_6_signals_and_avoids_stale_nifty_quote():
     d2 = int(datetime(2026, 12, 24, 15, 25, tzinfo=nse_market.IST).timestamp())
     chg = nse_market._session_chg_pct(
         {"changePerc": None},
-        [{"day": "2026-12-23", "open": 25400, "close": 25526.0}, {"day": "2026-12-24", "open": 25436, "close": 25280.4}],
+        [
+            {"day": "2026-12-23", "open": 25400, "close": 25526.0},
+            {"day": "2026-12-24", "open": 25436, "close": 25280.4},
+        ],
     )
     assert d1 < d2 and round(chg, 2) == -0.96
 
@@ -97,7 +104,9 @@ def test_all_live_tool_enums_are_strings_for_gemini_protobuf():
         props = (spec.parameters or {}).get("properties") or {}
         for pname, pdef in props.items():
             if "enum" in pdef:
-                assert all(isinstance(v, str) for v in pdef["enum"]), f"{spec.name}.{pname} has non-string enum: {pdef['enum']}"
+                assert all(isinstance(v, str) for v in pdef["enum"]), (
+                    f"{spec.name}.{pname} has non-string enum: {pdef['enum']}"
+                )
 
 
 def test_monitor_title_detection_alert_diffing_and_watch_bridge(tmp_path, monkeypatch):
@@ -109,7 +118,10 @@ def test_monitor_title_detection_alert_diffing_and_watch_bridge(tmp_path, monkey
     status_file = tmp_path / "nse-status.json"
     monkeypatch.setattr(nse_market, "default_status_path", lambda: status_file)
 
-    assert nse_market.detect_symbol_from_titles(["agent.py - Antigravity", "RELIANCE 1228.80 - Groww - Brave"]) == "RELIANCE"
+    assert (
+        nse_market.detect_symbol_from_titles(["agent.py - Antigravity", "RELIANCE 1228.80 - Groww - Brave"])
+        == "RELIANCE"
+    )
     assert nse_market.detect_symbol_from_titles(["NIFTY 50 Chart - TradingView"]) == "NIFTY"
     assert nse_market.detect_symbol_from_titles(["README.md - Visual Studio Code"]) is None
 
@@ -186,7 +198,15 @@ def test_holding_advice_csv_import_and_position_alerts(tmp_path, monkeypatch):
     # Intraday square-off window (15:12 IST)
     t_sq = datetime(2026, 12, 24, 15, 12, tzinfo=nse_market.IST).timestamp()
     sq = nse_market.compute_holding_advice(
-        price=101.5, entry=100.0, stop=98.0, mode="intraday", score=3, vwap=101.0, now_s=t_sq, net_pnl=12.0, breakeven_per_share=0.2
+        price=101.5,
+        entry=100.0,
+        stop=98.0,
+        mode="intraday",
+        score=3,
+        vwap=101.0,
+        now_s=t_sq,
+        net_pnl=12.0,
+        breakeven_per_share=0.2,
     )
     assert sq["squareoff_soon"] is True
     assert sq["position_action"] == "TAKE PROFIT"
@@ -194,7 +214,15 @@ def test_holding_advice_csv_import_and_position_alerts(tmp_path, monkeypatch):
 
     # Delivery HOLD with elapsed days, and never loosening explicit stop
     deliv = nse_market.compute_holding_advice(
-        price=525.0, entry=500.0, stop=515.0, mode="delivery", bought_at="2026-12-10", score=3, vwap=522.0, ema21=510.0, now_s=t_open
+        price=525.0,
+        entry=500.0,
+        stop=515.0,
+        mode="delivery",
+        bought_at="2026-12-10",
+        score=3,
+        vwap=522.0,
+        ema21=510.0,
+        now_s=t_open,
     )
     assert deliv["position_action"] == "HOLD"
     assert deliv["exit_by_ist"] is None
@@ -202,11 +230,17 @@ def test_holding_advice_csv_import_and_position_alerts(tmp_path, monkeypatch):
     assert deliv["elapsed"] and deliv["elapsed"].startswith("14d")
 
     # Target hit & stop breached (plus stale market caveat)
-    tp = nse_market.compute_holding_advice(price=110.0, entry=100.0, stop=95.0, target=108.0, mode="intraday", stale=True, now_s=t_open)
+    tp = nse_market.compute_holding_advice(
+        price=110.0, entry=100.0, stop=95.0, target=108.0, mode="intraday", stale=True, now_s=t_open
+    )
     assert tp["position_action"] == "TAKE PROFIT" and tp["confidence"] == "High"
-    esc = nse_market.compute_holding_advice(price=94.0, entry=100.0, stop=95.0, mode="intraday", stale=True, now_s=t_open)
+    esc = nse_market.compute_holding_advice(
+        price=94.0, entry=100.0, stop=95.0, mode="intraday", stale=True, now_s=t_open
+    )
     assert esc["position_action"] == "ESCAPE" and esc["suggested_stop"] == 95.0
-    st_hold = nse_market.compute_holding_advice(price=101.0, entry=100.0, score=3, vwap=100.5, mode="delivery", stale=True, market_open=False, now_s=t_open)
+    st_hold = nse_market.compute_holding_advice(
+        price=101.0, entry=100.0, score=3, vwap=100.5, mode="delivery", stale=True, market_open=False, now_s=t_open
+    )
     assert st_hold["confidence"] == "Low" and st_hold["hold_duration"].startswith("Market closed")
 
     # CSV import supports Zerodha/Groww aliases, skips bad/zero rows, preserves existing stop/target
@@ -231,8 +265,27 @@ def test_holding_advice_csv_import_and_position_alerts(tmp_path, monkeypatch):
     assert st2["watchlist"]["RELIANCE"]["mode"] == "delivery" and st2["watchlist"]["NAVA"]["mode"] == "intraday"
 
     # Target hit + action flip + square-off alerts
-    prev_p = {"ok": True, "symbol": "NAVA", "price": 520.0, "verdict": "BULLISH", "stale": False, "holding_advice": {"position_action": "HOLD", "squareoff_soon": False}}
-    cur_p = {"ok": True, "symbol": "NAVA", "price": 541.0, "verdict": "BULLISH", "stale": False, "holding_advice": {"position_action": "TAKE PROFIT", "squareoff_soon": True, "suggested_stop": 538.3, "hold_duration": "Exit now"}}
+    prev_p = {
+        "ok": True,
+        "symbol": "NAVA",
+        "price": 520.0,
+        "verdict": "BULLISH",
+        "stale": False,
+        "holding_advice": {"position_action": "HOLD", "squareoff_soon": False},
+    }
+    cur_p = {
+        "ok": True,
+        "symbol": "NAVA",
+        "price": 541.0,
+        "verdict": "BULLISH",
+        "stale": False,
+        "holding_advice": {
+            "position_action": "TAKE PROFIT",
+            "squareoff_soon": True,
+            "suggested_stop": 538.3,
+            "hold_duration": "Exit now",
+        },
+    }
     alerts = nse_market.detect_alert_changes(prev_p, cur_p, entry=510.0, stop=500.0, target=540.0)
     assert any("TARGET HIT" in a for a in alerts)
     assert any("square-off warning" in a for a in alerts)
@@ -243,7 +296,9 @@ def test_holding_advice_csv_import_and_position_alerts(tmp_path, monkeypatch):
     agent = LiveAgent(SimpleNamespace(clock=SessionClock()), SimpleNamespace(), None, None)
 
     async def run():
-        w = await agent.tool_nse_market(op="watch", symbol="NAVA", entry=510.0, stop=500.0, target=540.0, qty=20, bought_at="2026-12-24")
+        w = await agent.tool_nse_market(
+            op="watch", symbol="NAVA", entry=510.0, stop=500.0, target=540.0, qty=20, bought_at="2026-12-24"
+        )
         assert w["ok"] is True and w["watching"] is True
         pos = await agent.tool_nse_market(op="positions")
         assert pos["ok"] is True and pos["count"] == 2
@@ -267,7 +322,13 @@ def test_market_scanner_ranks_liquid_movers_and_alerts_only_on_changes(tmp_path,
             "nseScriptCode": sym,
             "companyShortName": sym,
             "yearlyHighPrice": yhigh,
-            "livePriceDto": {"ltp": ltp, "high": high or ltp, "dayChangePerc": chg, "volume": vol, "tsInMillis": now_ts - 30},
+            "livePriceDto": {
+                "ltp": ltp,
+                "high": high or ltp,
+                "dayChangePerc": chg,
+                "volume": vol,
+                "tsInMillis": now_ts - 30,
+            },
         }
 
     call_n = {"n": 0}
@@ -426,36 +487,62 @@ def test_review_fixes_transitions_locking_stale_csv_titles_and_browseros(tmp_pat
     # 1. ESCAPE / TARGET HIT emit only on transition (no repeat spam)
     prev_stop = {"ok": True, "symbol": "TCS", "price": 94.0, "verdict": "BEARISH", "stale": True}
     cur_stop = {"ok": True, "symbol": "TCS", "price": 93.8, "verdict": "BEARISH", "stale": True}
-    assert nse_market.detect_alert_changes(None, prev_stop, entry=100.0, stop=95.0) == ["TCS ESCAPE: price 94.0 breached stop 95.0"]
+    assert nse_market.detect_alert_changes(None, prev_stop, entry=100.0, stop=95.0) == [
+        "TCS ESCAPE: price 94.0 breached stop 95.0"
+    ]
     assert nse_market.detect_alert_changes(prev_stop, cur_stop, entry=100.0, stop=95.0) == []
     prev_tp = {"ok": True, "symbol": "TCS", "price": 111.0, "verdict": "BULLISH", "stale": True}
     cur_tp = {"ok": True, "symbol": "TCS", "price": 111.2, "verdict": "BULLISH", "stale": True}
-    assert nse_market.detect_alert_changes(None, prev_tp, entry=100.0, target=110.0) == ["TCS TARGET HIT: price 111.0 reached 110.0"]
+    assert nse_market.detect_alert_changes(None, prev_tp, entry=100.0, target=110.0) == [
+        "TCS TARGET HIT: price 111.0 reached 110.0"
+    ]
     assert nse_market.detect_alert_changes(prev_tp, cur_tp, entry=100.0, target=110.0) == []
 
     # 2. Serialized update_status prevents lost updates across concurrent threads
     nse_market.save_status(nse_market._empty_status(), status_file)
     with ThreadPoolExecutor(max_workers=4) as ex:
-        list(ex.map(lambda i: nse_market.update_status(lambda st: st["watchlist"].setdefault(f"S{i}", {}), status_file), range(12)))
+        list(
+            ex.map(
+                lambda i: nse_market.update_status(lambda st: st["watchlist"].setdefault(f"S{i}", {}), status_file),
+                range(12),
+            )
+        )
     assert len(nse_market.load_status(status_file)["watchlist"]) == 12
 
     # 3. op="watch" without entry/stop preserves imported holding metadata
-    monkeypatch.setattr(nse_market, "analyze_stock", lambda sym, **kw: {"ok": True, "symbol": sym, "price": 520.0, "verdict": "NEUTRAL", "stale": True})
+    monkeypatch.setattr(
+        nse_market,
+        "analyze_stock",
+        lambda sym, **kw: {"ok": True, "symbol": sym, "price": 520.0, "verdict": "NEUTRAL", "stale": True},
+    )
     agent = LiveAgent(SimpleNamespace(clock=SessionClock()), SimpleNamespace(), None, None)
 
     async def run():
-        await agent.tool_nse_market(op="watch", symbol="NAVA", entry=510.0, stop=500.0, target=540.0, qty=20, mode="delivery")
+        await agent.tool_nse_market(
+            op="watch", symbol="NAVA", entry=510.0, stop=500.0, target=540.0, qty=20, mode="delivery"
+        )
         await agent.tool_nse_market(op="watch", symbol="NAVA")
         pos = await agent.tool_nse_market(op="positions")
         m = pos["positions"][0]["position"]
-        assert m["entry"] == 510.0 and m["stop"] == 500.0 and m["target"] == 540.0 and m["qty"] == 20 and m["mode"] == "delivery"
+        assert (
+            m["entry"] == 510.0
+            and m["stop"] == 500.0
+            and m["target"] == 540.0
+            and m["qty"] == 20
+            and m["mode"] == "delivery"
+        )
 
     asyncio.run(run())
 
     # 4. Missing timestamps are marked stale even during weekday market hours
     weekday_ts = datetime(2026, 12, 24, 11, 0, tzinfo=nse_market.IST).timestamp()
     scan_no_ts = nse_market.scan_market(
-        poster=lambda u, b: json.dumps({"totalRecords": 1, "records": [{"nseScriptCode": "ALPHA", "livePriceDto": {"ltp": 100.0, "volume": 100000}}]}),
+        poster=lambda u, b: json.dumps(
+            {
+                "totalRecords": 1,
+                "records": [{"nseScriptCode": "ALPHA", "livePriceDto": {"ltp": 100.0, "volume": 100000}}],
+            }
+        ),
         now_ts=weekday_ts,
     )
     assert scan_no_ts["ok"] is True and scan_no_ts["stale"] is True
@@ -471,8 +558,12 @@ def test_review_fixes_transitions_locking_stale_csv_titles_and_browseros(tmp_pat
 
     # 7. close_app("BrowserOS neo") matches only BrowserOS neo windows
     wins = [
-        win_close.TopWindow(hwnd=1, pid=2, exe_stem="chrome", class_name="Chrome_WidgetWin_1", title="Groww - BrowserOS neo"),
-        win_close.TopWindow(hwnd=3, pid=4, exe_stem="chrome", class_name="Chrome_WidgetWin_1", title="New Tab - Google Chrome"),
+        win_close.TopWindow(
+            hwnd=1, pid=2, exe_stem="chrome", class_name="Chrome_WidgetWin_1", title="Groww - BrowserOS neo"
+        ),
+        win_close.TopWindow(
+            hwnd=3, pid=4, exe_stem="chrome", class_name="Chrome_WidgetWin_1", title="New Tab - Google Chrome"
+        ),
     ]
     matched = win_close.select_windows_to_close("BrowserOS neo", wins)
     assert [w.hwnd for w in matched] == [1]
@@ -489,7 +580,11 @@ def test_review_fixes_transitions_locking_stale_csv_titles_and_browseros(tmp_pat
             "stale": False,
             "stop": kw.get("stop"),
             "entry": kw.get("entry"),
-            **({"holding_advice": {"position_action": "HOLD", "hold_duration": "Hold swing"}} if kw.get("entry") else {}),
+            **(
+                {"holding_advice": {"position_action": "HOLD", "hold_duration": "Hold swing"}}
+                if kw.get("entry")
+                else {}
+            ),
         },
     )
 
@@ -507,13 +602,17 @@ def test_review_fixes_transitions_locking_stale_csv_titles_and_browseros(tmp_pat
     # 9. Raising stop past current price emits ESCAPE once, then silences on repeat tick
     p_low = {"ok": True, "symbol": "TCS", "price": 500.0, "stop": 490.0, "verdict": "NEUTRAL", "stale": False}
     p_raised = {"ok": True, "symbol": "TCS", "price": 500.0, "stop": 505.0, "verdict": "NEUTRAL", "stale": False}
-    assert nse_market.detect_alert_changes(p_low, p_raised, entry=480.0, stop=505.0, mode="delivery") == ["TCS ESCAPE: price 500.0 breached stop 505.0"]
+    assert nse_market.detect_alert_changes(p_low, p_raised, entry=480.0, stop=505.0, mode="delivery") == [
+        "TCS ESCAPE: price 500.0 breached stop 505.0"
+    ]
     assert nse_market.detect_alert_changes(p_raised, p_raised, entry=480.0, stop=505.0, mode="delivery") == []
 
     # 10. No-op update_status skips save_status
     saves = {"n": 0}
     orig_save = nse_market.save_status
-    monkeypatch.setattr(nse_market, "save_status", lambda s, p=None: (saves.__setitem__("n", saves["n"] + 1), orig_save(s, p)))
+    monkeypatch.setattr(
+        nse_market, "save_status", lambda s, p=None: (saves.__setitem__("n", saves["n"] + 1), orig_save(s, p))
+    )
     nse_market.remove_watchlist_entry("NOPE", path=status_file)
     assert saves["n"] == 0
 
@@ -529,10 +628,16 @@ def test_news_flip_flop_and_stale_news_suppressed(tmp_path: Path):
         "signals": {"trend_vwap": {"vwap": 1100.0}, "news": [{"title": "Headline A - Yahoo"}]},
     }
     snap_b = {**snap_a, "signals": {"trend_vwap": {"vwap": 1100.0}, "news": [{"title": "Headline B - Value Research"}]}}
-    snap_a_stale = {**snap_a, "stale": True, "signals": {"trend_vwap": {"vwap": 1100.0}, "news": [{"title": "Brand New Stale"}]}}
+    snap_a_stale = {
+        **snap_a,
+        "stale": True,
+        "signals": {"trend_vwap": {"vwap": 1100.0}, "news": [{"title": "Brand New Stale"}]},
+    }
 
     assert any("live watch started" in a for a in nse_market.record_snapshot("ENCUBE", snap_a, path=status_path))
-    assert nse_market.record_snapshot("ENCUBE", snap_b, path=status_path) == ["ENCUBE news: Headline B - Value Research"]
+    assert nse_market.record_snapshot("ENCUBE", snap_b, path=status_path) == [
+        "ENCUBE news: Headline B - Value Research"
+    ]
     # RSS reordering back to Headline A must never re-alert.
     assert nse_market.record_snapshot("ENCUBE", snap_a, path=status_path) == []
     # Stale (closed-market) snapshots suppress passive news alerts.
@@ -553,9 +658,13 @@ def test_frozen_flat_stock_never_bullish_and_excluded_from_scan():
 
     def fake_fetch(url: str) -> str:
         if "tr_live_prices" in url:
-            return json.dumps({"ltp": 1422.0, "dayChangePerc": 2.21, "vwapPrice": 1410.0, "lastTradeTime": int(now_s) - 30})
+            return json.dumps(
+                {"ltp": 1422.0, "dayChangePerc": 2.21, "vwapPrice": 1410.0, "lastTradeTime": int(now_s) - 30}
+            )
         if "tr_live_book" in url:
-            return json.dumps({"buyBook": {"1": {"price": 1362, "qty": 16}}, "sellBook": {"1": {"price": 1430, "qty": 8}}})
+            return json.dumps(
+                {"buyBook": {"1": {"price": 1362, "qty": 16}}, "sellBook": {"1": {"price": 1430, "qty": 8}}}
+            )
         if "/NIFTY?" in url:
             return json.dumps({"candles": n_candles})
         if "charting_service" in url:
@@ -571,21 +680,37 @@ def test_frozen_flat_stock_never_bullish_and_excluded_from_scan():
     assert res["signals"]["volume_pressure"]["green_vol"] == 995
 
     def fake_post(url: str, body: dict) -> str:
-        return json.dumps({
-            "totalRecords": 2,
-            "records": [
-                {
-                    "nseScriptCode": "FROZEN",
-                    "companyShortName": "Frozen Co",
-                    "livePriceDto": {"ltp": 1422.0, "high": 1422.0, "low": 1422.0, "dayChangePerc": 2.21, "volume": 100000, "tsInMillis": int(now_s * 1000)},
-                },
-                {
-                    "nseScriptCode": "ACTIVE",
-                    "companyShortName": "Active Co",
-                    "livePriceDto": {"ltp": 520.0, "high": 522.0, "low": 500.0, "dayChangePerc": 4.0, "volume": 200000, "tsInMillis": int(now_s * 1000)},
-                },
-            ],
-        })
+        return json.dumps(
+            {
+                "totalRecords": 2,
+                "records": [
+                    {
+                        "nseScriptCode": "FROZEN",
+                        "companyShortName": "Frozen Co",
+                        "livePriceDto": {
+                            "ltp": 1422.0,
+                            "high": 1422.0,
+                            "low": 1422.0,
+                            "dayChangePerc": 2.21,
+                            "volume": 100000,
+                            "tsInMillis": int(now_s * 1000),
+                        },
+                    },
+                    {
+                        "nseScriptCode": "ACTIVE",
+                        "companyShortName": "Active Co",
+                        "livePriceDto": {
+                            "ltp": 520.0,
+                            "high": 522.0,
+                            "low": 500.0,
+                            "dayChangePerc": 4.0,
+                            "volume": 200000,
+                            "tsInMillis": int(now_s * 1000),
+                        },
+                    },
+                ],
+            }
+        )
 
     scan = nse_market.scan_market(poster=fake_post, now_ts=now_s)
     assert scan["ok"] is True
@@ -635,9 +760,16 @@ def test_open_groww_in_os_neo_targets_browseros_neo_not_brave(monkeypatch):
     from voxis.live import agent as agent_mod
 
     launched: list[str] = []
-    monkeypatch.setattr(agent_mod, "_launch_url_in_neo", lambda url: (launched.append(url), {"ok": True, "url": url, "browser": "BrowserOS neo"})[1])
+    monkeypatch.setattr(
+        agent_mod,
+        "_launch_url_in_neo",
+        lambda url: (launched.append(url), {"ok": True, "url": url, "browser": "BrowserOS neo"})[1],
+    )
     assert agent_mod._OPEN_IN_NEO_RE.match("open grow in os neo") is not None
-    assert agent_mod._resolve_site_url(agent_mod._OPEN_IN_NEO_RE.match("open grow in os neo").group(1)) == "https://groww.in/stocks"
+    assert (
+        agent_mod._resolve_site_url(agent_mod._OPEN_IN_NEO_RE.match("open grow in os neo").group(1))
+        == "https://groww.in/stocks"
+    )
     assert agent_mod._resolve_site_url("grow") == "https://groww.in/stocks"
     assert agent_mod._resolve_site_url("groww.in") == "https://groww.in"
     assert agent_mod._resolve_site_url('https://evil.com/"--flag') is None

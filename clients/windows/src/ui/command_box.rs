@@ -1434,15 +1434,7 @@ fn paint_mini_bars(p: &Painter<'_>, x: f32, cy: f32, level: f32, speaking: bool,
     }
 }
 
-fn paint_hero_wave(
-    p: &Painter<'_>,
-    pal: &Palette,
-    model: &AppModel,
-    cx: f32,
-    cy: f32,
-    width: f32,
-    time: f64,
-) {
+fn paint_hero_wave(p: &Painter<'_>, pal: &Palette, model: &AppModel, cx: f32, cy: f32, width: f32, time: f64) {
     let active = model.listening || model.live || model.voice_speaking;
     let amp_norm = if model.voice_speaking {
         0.48 + 0.22 * (time * 6.0).sin().abs() as f32
@@ -1464,7 +1456,11 @@ fn paint_hero_wave(
         } else {
             0.0
         };
-        let dy = if active { -env * (2.5 + 6.5 * amp_norm) * (0.35 + 0.65 * mod_v) } else { 0.0 };
+        let dy = if active {
+            -env * (2.5 + 6.5 * amp_norm) * (0.35 + 0.65 * mod_v)
+        } else {
+            0.0
+        };
         pts.push(Point2::new(x as f64, (cy + dy) as f64));
     }
     if pal.mode == ThemeMode::Dark {
@@ -1549,11 +1545,7 @@ fn paint_prompt_chips(
                 p.fill_rounded_rect(
                     r,
                     radius::BUTTON,
-                    if hov {
-                        Rgba::hex(0x0E1624)
-                    } else {
-                        Rgba::hex(0x070A0F)
-                    },
+                    if hov { Rgba::hex(0x0E1624) } else { Rgba::hex(0x070A0F) },
                 );
                 p.stroke_voxis_border(
                     r,
@@ -1697,10 +1689,30 @@ fn paint_composer_bar(
     if dark {
         if can_send {
             let stops = [
-                (0.0, if send_hov { Rgba::hex(0x38BDF8) } else { Rgba::hex(0x0EA5E9) }),
-                (1.0, if send_hov { Rgba::hex(0x3B82F6) } else { Rgba::hex(0x2563EB) }),
+                (
+                    0.0,
+                    if send_hov {
+                        Rgba::hex(0x38BDF8)
+                    } else {
+                        Rgba::hex(0x0EA5E9)
+                    },
+                ),
+                (
+                    1.0,
+                    if send_hov {
+                        Rgba::hex(0x3B82F6)
+                    } else {
+                        Rgba::hex(0x2563EB)
+                    },
+                ),
             ];
-            p.fill_gradient_rect_stops(send_rect, radius::BUTTON, &stops, send_rect.x + send_rect.w, send_rect.y);
+            p.fill_gradient_rect_stops(
+                send_rect,
+                radius::BUTTON,
+                &stops,
+                send_rect.x + send_rect.w,
+                send_rect.y,
+            );
             p.draw_icon(
                 IconKind::Send,
                 FRect::new(send_rect.x + 12.0, send_rect.y + 9.0, 14.0, 14.0),

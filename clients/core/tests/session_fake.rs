@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use serde_json::{Value, json};
 use voxis_client_core::backend::{AxAction, Input};
 use voxis_client_core::fakes::{self, FakeHandles};
 use voxis_client_core::media;
@@ -12,7 +13,6 @@ use voxis_client_core::protocol::*;
 use voxis_client_core::safety::{ConfirmPolicy, Decision, UserEvent, UserEventKind};
 use voxis_client_core::transport::{Incoming, MemTransport, Transport, mem_pair};
 use voxis_client_core::{Client, ClientConfig};
-use serde_json::{Value, json};
 
 const APP: TargetBinding = TargetBinding {
     pid: 4242,
@@ -480,10 +480,10 @@ fn each_capture_cycle_reads_the_live_display_layout() {
     // layout before it reads bounds, so the frame's region follows the
     // monitor instead of the startup coordinates (Private mode found no
     // target window there before).
-    use voxis_client_core::backend::{Capture, Frame};
-    use voxis_client_core::privacy::{CapturePlan, WindowInfo};
     use std::cell::Cell;
     use std::rc::Rc;
+    use voxis_client_core::backend::{Capture, Frame};
+    use voxis_client_core::privacy::{CapturePlan, WindowInfo};
 
     struct Moving {
         inner: fakes::FakeCapture,
@@ -578,11 +578,7 @@ fn session_create_carries_the_platform() {
         let (client_end, brain_end) = mem_pair();
         let mut b = Brain(brain_end);
         b.say("session.created", json!({"session": "s_2", "brain": "voxis/0.2"}));
-        let mut c = Client::new(
-            ClientConfig::new("voxis-test/0.1"),
-            client_end,
-            fakes::backends(None).0,
-        );
+        let mut c = Client::new(ClientConfig::new("voxis-test/0.1"), client_end, fakes::backends(None).0);
         c.start(Duration::from_secs(1)).unwrap();
         (c, b)
     };
@@ -826,9 +822,7 @@ fn a_failed_post_releases_and_so_do_release_all_and_exit() {
 
 #[test]
 fn open_is_planned_in_dry_run_and_never_leaves_the_target() {
-    let open = |id: &str, name: &str, mode: &str| {
-        json!([{"cmd_id": id, "line": format!("open \"{name}\""), "frame_seq": 1, "mode": mode}])
-    };
+    let open = |id: &str, name: &str, mode: &str| json!([{"cmd_id": id, "line": format!("open \"{name}\""), "frame_seq": 1, "mode": mode}]);
     let (mut c, mut brain, _) = session(Mode::DryRun, false);
     let r = command(&mut brain, &mut c, open("o1", "Notepad", "dry-run"));
     assert_eq!(r[0]["observed"], json!({"via": "dry-run", "planned": ["open"]}));
@@ -840,7 +834,11 @@ fn open_is_planned_in_dry_run_and_never_leaves_the_target() {
     assert_eq!(r[0]["observed"], json!({"via": "workspace"}));
     assert_eq!(
         *h.opened.borrow(),
-        vec![("fixtureapp.exe".to_string(), Mode::Background, Some("FixtureApp".to_string()))]
+        vec![(
+            "fixtureapp.exe".to_string(),
+            Mode::Background,
+            Some("FixtureApp".to_string())
+        )]
     );
     // HTTPS links work even with a Private target; mailto and dangerous schemes are rejected.
     let r = command(&mut brain, &mut c, open("o4", "https://example.com/docs", "background"));
@@ -868,7 +866,10 @@ fn open_is_planned_in_dry_run_and_never_leaves_the_target() {
     c.start(Duration::from_secs(1)).unwrap();
     let _ = brain.expect("session.create");
     let r = command(&mut brain, &mut c, open("o7", "fixtureapp.exe", "background"));
-    assert_eq!(r[0]["error"], json!("bad_command: this client cannot open apps or folders yet"));
+    assert_eq!(
+        r[0]["error"],
+        json!("bad_command: this client cannot open apps or folders yet")
+    );
 }
 
 #[test]
@@ -1108,7 +1109,11 @@ fn seen_cmds_deduplicates_and_resets_on_new_session() {
     c.pump(T).unwrap();
     assert!(brain.idle());
     assert_eq!(h.drawn_history.borrow().len(), 1);
-    assert!(c.log.iter().any(|l| l.contains("dup_1") && l.contains("delivered again")));
+    assert!(
+        c.log
+            .iter()
+            .any(|l| l.contains("dup_1") && l.contains("delivered again"))
+    );
 
     // Pushing 512 distinct ids evicts `dup_1`, so it can run again afterwards.
     let batch: Vec<Value> = (0..512)
@@ -1128,7 +1133,11 @@ fn seen_cmds_deduplicates_and_resets_on_new_session() {
     let _ = command(&mut brain, &mut c, json!([{"cmd_id": "reset_id", "line": "wait 0"}]));
     brain.say("session.created", json!({"session": "s_2", "brain": "voxis/0.2"}));
     c.pump(T).unwrap();
-    let r3 = command(&mut brain, &mut c, json!([{"cmd_id": "reset_id", "line": "label 10 20 \"after reset\""}]));
+    let r3 = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "reset_id", "line": "label 10 20 \"after reset\""}]),
+    );
     assert_eq!(r3.len(), 1);
     assert_eq!(h.drawn_history.borrow().len(), 3);
 }
@@ -1213,7 +1222,10 @@ fn copy_command_writes_decoded_png_to_clipboard_and_validates_payload() {
         json!([{"cmd_id": "c1", "line": "copy 10 10 50 50", "image": {"png": png_b64, "width": 50, "height": 50}}]),
     );
     assert_eq!(r[0]["ok"], json!(true));
-    assert_eq!(r[0]["observed"], json!({"via": "dry-run", "copied": "picture", "planned": ["copy"]}));
+    assert_eq!(
+        r[0]["observed"],
+        json!({"via": "dry-run", "copied": "picture", "planned": ["copy"]})
+    );
 
     let (mut c, mut brain, h) = session(Mode::Background, true);
     let r = command(
@@ -1265,21 +1277,36 @@ fn draw_commands_run_in_guide_resolve_elements_enforce_limits_and_noop_when_disa
     assert_eq!(r[1]["ok"], json!(true));
     assert_eq!(r[2]["ok"], json!(true));
     assert_eq!(h.drawn.borrow().len(), 3);
-    assert_eq!(h.drawn.borrow()[1].1.as_ref().unwrap().title.as_deref(), Some("Install"));
+    assert_eq!(
+        h.drawn.borrow()[1].1.as_ref().unwrap().title.as_deref(),
+        Some("Install")
+    );
     assert_eq!(h.drawn.borrow()[2].0.text.as_deref(), Some("See docs and **done**"));
 
     // Secure field and draw_paused refusals.
     *h.secure_rects.borrow_mut() = vec![[300, 300, 120, 30]];
-    let r = command(&mut brain, &mut c, json!([{"cmd_id": "sec", "line": "box 310 305 40 20"}]));
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "sec", "line": "box 310 305 40 20"}]),
+    );
     assert!(r[0]["error"].as_str().unwrap().starts_with("draw_secure_field"));
 
     *h.draw_paused.borrow_mut() = true;
-    let r = command(&mut brain, &mut c, json!([{"cmd_id": "paused", "line": "label 10 10 \"hi\""}]));
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "paused", "line": "label 10 10 \"hi\""}]),
+    );
     assert!(r[0]["error"].as_str().unwrap().starts_with("draw_paused"));
     *h.draw_paused.borrow_mut() = false;
 
     // Secret-asking text is rejected by parser before reaching overlay.
-    let r = command(&mut brain, &mut c, json!([{"cmd_id": "ask_pw", "line": "card 10 10 \"Enter password\""}]));
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "ask_pw", "line": "card 10 10 \"Enter password\""}]),
+    );
     assert!(r[0]["error"].as_str().unwrap().starts_with("bad_command:"));
 
     // Erase @b1, then keep-limit (8 kept max).
@@ -1369,8 +1396,14 @@ fn voice_out_live_memory_routines_answer_draw_event_and_task_actions() {
     c.start(Duration::from_secs(1)).unwrap();
     let create = brain.expect("session.create");
     let caps = create["capabilities"].as_array().unwrap();
-    assert!(!caps.contains(&json!("ax.query")), "FullScreen must not advertise ax.query: {caps:?}");
-    assert!(!caps.contains(&json!("ax.elements")), "FullScreen must not advertise ax.elements: {caps:?}");
+    assert!(
+        !caps.contains(&json!("ax.query")),
+        "FullScreen must not advertise ax.query: {caps:?}"
+    );
+    assert!(
+        !caps.contains(&json!("ax.elements")),
+        "FullScreen must not advertise ax.elements: {caps:?}"
+    );
     for expected in ["draw", "draw.visible", "live", "voice.out", "routines"] {
         assert!(caps.contains(&json!(expected)), "missing {expected} in {caps:?}");
     }
@@ -1392,15 +1425,24 @@ fn voice_out_live_memory_routines_answer_draw_event_and_task_actions() {
     assert_eq!(ls["speak"], json!(true));
     assert!(*h.mic_active.borrow());
     h.mic_queue.borrow_mut().extend_from_slice(&[1, 2, 3, 4]);
-    brain.say("live.state", json!({"on": true, "provider": "gemini-live", "fps": 1.0, "audio_rate": 24000}));
+    brain.say(
+        "live.state",
+        json!({"on": true, "provider": "gemini-live", "fps": 1.0, "audio_rate": 24000}),
+    );
     c.pump(T).unwrap();
     c.poll_audio().unwrap();
     let (k, m) = brain.next();
     assert_eq!(k, "media");
     assert_eq!(m["kind"], json!(media::MediaKind::AudioIn as u8));
 
-    brain.say("live.transcript", json!({"role": "agent", "text": "Hi there", "final": true}));
-    brain.say("live.activity", json!({"who": "user", "active": true, "interrupted": true}));
+    brain.say(
+        "live.transcript",
+        json!({"role": "agent", "text": "Hi there", "final": true}),
+    );
+    brain.say(
+        "live.activity",
+        json!({"who": "user", "active": true, "interrupted": true}),
+    );
     c.pump(T).unwrap();
     c.pump(T).unwrap();
     assert_eq!(c.live_transcripts.len(), 1);
@@ -1621,14 +1663,8 @@ fn session_event_buffers_stay_bounded_preserve_safety_and_advance_total_results(
             "live.transcript",
             json!({"role": "agent", "text": format!("tr_{i}"), "final": true}),
         );
-        brain.say(
-            "clock.report",
-            json!({"cmd_id": format!("ck_{i}"), "obs": 1.0}),
-        );
-        brain.say(
-            "error",
-            json!({"code": "rate_limit", "message": format!("err_{i}")}),
-        );
+        brain.say("clock.report", json!({"cmd_id": format!("ck_{i}"), "obs": 1.0}));
+        brain.say("error", json!({"code": "rate_limit", "message": format!("err_{i}")}));
         while c.pump(Duration::ZERO).unwrap().is_some() {}
     }
     c.pump(Duration::from_millis(50)).unwrap();

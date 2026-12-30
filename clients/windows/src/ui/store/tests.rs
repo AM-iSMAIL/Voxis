@@ -171,9 +171,9 @@ fn disclosure_and_diagnostic_report_redact_secrets() {
         None,
         None,
         Some("error sk-secret1234567890abcdef"),
-        &[("brain.log", "ERROR failed with https://user:pw@proxy.local:8080\n")],
+        &[("brain.log", "ERROR failed with https://user:pw@example.com:8080\n")],
         &["my-top-secret-value-999".into()],
-        Some("C:\\Users\\tester"),
+        Some("C:\\Users\\runneradmin"),
     );
     assert!(!report.contains("sk-secret1234567890abcdef"));
     assert!(!report.contains("user:pw"));
@@ -596,5 +596,8 @@ fn rank_gemini_model_and_parse_models_json() {
             "nvidia/nemotron-3.5-lightning-30b-a3b"
         ]
     );
-    assert_eq!(spec_key_account("nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"), Some("NVIDIA_API_KEY"));
+    assert_eq!(
+        spec_key_account("nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"),
+        Some("NVIDIA_API_KEY")
+    );
 }

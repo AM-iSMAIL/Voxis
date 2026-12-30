@@ -195,7 +195,9 @@ def acl_access(path: Path) -> tuple[bool, bool, bool]:
     owner = ctypes.c_void_p()
     dacl = ctypes.c_void_p()
     # OWNER_SECURITY_INFORMATION (1) | DACL_SECURITY_INFORMATION (4) = 5
-    rc = adv.GetNamedSecurityInfoW(str(path), 1, 5, ctypes.byref(owner), None, ctypes.byref(dacl), None, ctypes.byref(sd))
+    rc = adv.GetNamedSecurityInfoW(
+        str(path), 1, 5, ctypes.byref(owner), None, ctypes.byref(dacl), None, ctypes.byref(sd)
+    )
     if rc != 0 or not sd.value:
         return False, True, True
     try:

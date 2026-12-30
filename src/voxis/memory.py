@@ -42,7 +42,9 @@ _SECRET_ASSIGN_RE = re.compile(
     re.I,
 )
 _PASS_SPACE_RE = re.compile(r"\b(password|passcode)(\s+)(\S+)", re.I)
-_PASS_NON_SECRET = frozenset({"is", "was", "has", "reset", "manager", "field", "prompt", "settings", "policy", "change", "forgot", "or", "and"})
+_PASS_NON_SECRET = frozenset(
+    {"is", "was", "has", "reset", "manager", "field", "prompt", "settings", "policy", "change", "forgot", "or", "and"}
+)
 
 _PREF_PREFIXES = ("remember that ", "remember: ", "remember ")
 _DIRECT_PREF_PREFIXES = (

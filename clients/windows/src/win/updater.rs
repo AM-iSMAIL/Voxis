@@ -17,9 +17,7 @@ use windows::core::{GUID, PCWSTR};
 
 use super::readiness;
 use crate::brain;
-use crate::updater_core::{
-    CheckStatus, DownloadedAsset, parse_check_json, parse_download_json, verify_file_sha256,
-};
+use crate::updater_core::{CheckStatus, DownloadedAsset, parse_check_json, parse_download_json, verify_file_sha256};
 
 pub const PLATFORM_WINDOWS_X64: &str = "windows-x64";
 
@@ -46,7 +44,17 @@ pub fn default_staging_dir() -> Option<PathBuf> {
 
 fn run_cli_update_json(python: &Path, subcmd: &str, extra_args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new(python);
-    cmd.args(["-I", "-B", "-m", "voxis.cli", "update", subcmd, "--json", "--platform", PLATFORM_WINDOWS_X64]);
+    cmd.args([
+        "-I",
+        "-B",
+        "-m",
+        "voxis.cli",
+        "update",
+        subcmd,
+        "--json",
+        "--platform",
+        PLATFORM_WINDOWS_X64,
+    ]);
     cmd.args(extra_args);
     let output = cmd
         .output()
@@ -55,7 +63,10 @@ fn run_cli_update_json(python: &Path, subcmd: &str, extra_args: &[&str]) -> Resu
     if stdout.is_empty() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() {
-            format!("updater: python update {subcmd} produced no output (status {:?})", output.status.code())
+            format!(
+                "updater: python update {subcmd} produced no output (status {:?})",
+                output.status.code()
+            )
         } else {
             format!("updater: {stderr}")
         });
@@ -117,9 +128,7 @@ pub fn verify_authenticode(path: &Path, expected_publisher: Option<&str>) -> Res
         dwUIChoice: WTD_UI_NONE,
         fdwRevocationChecks: WTD_REVOKE_WHOLECHAIN,
         dwUnionChoice: WTD_CHOICE_FILE,
-        Anonymous: WINTRUST_DATA_0 {
-            pFile: &mut file_info,
-        },
+        Anonymous: WINTRUST_DATA_0 { pFile: &mut file_info },
         dwStateAction: WTD_STATEACTION_VERIFY,
         ..Default::default()
     };
@@ -127,18 +136,31 @@ pub fn verify_authenticode(path: &Path, expected_publisher: Option<&str>) -> Res
 
     // SAFETY: WinVerifyTrust reads valid WINTRUST_FILE_INFO / WINTRUST_DATA and
     // state is always released with WTD_STATEACTION_CLOSE below.
-    let status = unsafe { WinVerifyTrust(HWND::default(), &mut action, (&mut trust_data as *mut WINTRUST_DATA).cast::<c_void>()) };
+    let status = unsafe {
+        WinVerifyTrust(
+            HWND::default(),
+            &mut action,
+            (&mut trust_data as *mut WINTRUST_DATA).cast::<c_void>(),
+        )
+    };
 
     let pub_check = if status == 0 {
         unsafe { verify_signer_certificate(&trust_data, expected) }
     } else {
-        Err(format!("updater: Authenticode verification failed (0x{:08x})", status as u32))
+        Err(format!(
+            "updater: Authenticode verification failed (0x{:08x})",
+            status as u32
+        ))
     };
 
     trust_data.dwStateAction = WTD_STATEACTION_CLOSE;
     // SAFETY: releases the state handle allocated by WTD_STATEACTION_VERIFY.
     unsafe {
-        let _ = WinVerifyTrust(HWND::default(), &mut action, (&mut trust_data as *mut WINTRUST_DATA).cast::<c_void>());
+        let _ = WinVerifyTrust(
+            HWND::default(),
+            &mut action,
+            (&mut trust_data as *mut WINTRUST_DATA).cast::<c_void>(),
+        );
     }
     pub_check
 }

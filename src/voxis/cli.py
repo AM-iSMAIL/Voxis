@@ -1841,7 +1841,11 @@ def serve_notes(cfg: Config) -> list[str]:
     elif key_vendor is not None:
         src = cfg.api_key_source(key_vendor)
         supplied = set(filter(None, (from_app or "").split(",")))
-        where = ("from Voxis (Credential Vault)" if sys.platform == "win32" else "from Voxis (Keychain)") if src in supplied else "from this environment"
+        where = (
+            ("from Voxis (Credential Vault)" if sys.platform == "win32" else "from Voxis (Keychain)")
+            if src in supplied
+            else "from this environment"
+        )
         notes.append(f"model {cfg.provider} uses {src}, {where}")
     from .audio.stt import LOCAL_VENDOR, LocalURLError, language_name, loopback_url
 

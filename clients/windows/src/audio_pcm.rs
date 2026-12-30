@@ -399,6 +399,9 @@ mod tests {
         assert!(!out1.is_empty());
         assert_eq!(out2.len(), 8);
         let first_of_chunk2 = f32::from_le_bytes(out2[0..4].try_into().unwrap());
-        assert!((first_of_chunk2 - 0.5).abs() < 0.01, "expected smooth carry ~0.5, got {first_of_chunk2}");
+        assert!(
+            (first_of_chunk2 - 0.5).abs() < 0.01,
+            "expected smooth carry ~0.5, got {first_of_chunk2}"
+        );
     }
 }

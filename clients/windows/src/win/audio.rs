@@ -32,9 +32,7 @@ const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
 };
 
 use super::speech::WinSpeech;
-use crate::audio_pcm::{
-    self, MicStallWatchdog, PcmChunker, PcmFormat, StallStatus, TARGET_SAMPLE_RATE,
-};
+use crate::audio_pcm::{self, MicStallWatchdog, PcmChunker, PcmFormat, StallStatus, TARGET_SAMPLE_RATE};
 
 const MAX_CAPTURE_CHUNKS: usize = 250; // ~10s at 40ms/chunk
 const MAX_RENDER_BYTES: usize = (TARGET_SAMPLE_RATE as usize) * 2 * 30; // 30s at 24kHz mono i16
@@ -115,8 +113,7 @@ pub fn list_capture_devices() -> Vec<String> {
     let _com = ComScope::enter_mta();
     // SAFETY: read-only MMDeviceEnumerator endpoint property inspection.
     unsafe {
-        let Ok(enumerator): Result<IMMDeviceEnumerator, _> =
-            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+        let Ok(enumerator): Result<IMMDeviceEnumerator, _> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
         else {
             return Vec::new();
         };
@@ -338,7 +335,10 @@ fn run_capture_thread(shared: Arc<CaptureShared>, ready_tx: std::sync::mpsc::Sen
     }
 }
 
-unsafe fn get_preferred_endpoint(enumerator: &IMMDeviceEnumerator, flow: windows::Win32::Media::Audio::EDataFlow) -> Result<(IMMDevice, String), String> {
+unsafe fn get_preferred_endpoint(
+    enumerator: &IMMDeviceEnumerator,
+    flow: windows::Win32::Media::Audio::EDataFlow,
+) -> Result<(IMMDevice, String), String> {
     // Prefer eCommunications so Bluetooth/USB headsets route voice in & out automatically;
     // falls back to eConsole when no separate communications headset is active.
     let device = unsafe {
@@ -360,16 +360,17 @@ unsafe fn get_preferred_endpoint(enumerator: &IMMDeviceEnumerator, flow: windows
 
 unsafe fn default_endpoint_id(flow: windows::Win32::Media::Audio::EDataFlow) -> Option<String> {
     let enumerator: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.ok()?;
-    unsafe { get_preferred_endpoint(&enumerator, flow) }.ok().map(|(_, id)| id)
+    unsafe { get_preferred_endpoint(&enumerator, flow) }
+        .ok()
+        .map(|(_, id)| id)
 }
 
 unsafe fn init_wasapi_capture(_shared: &CaptureShared) -> Option<Result<CaptureStream, String>> {
     Some((|| unsafe {
-        let enumerator: IMMDeviceEnumerator =
-            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
-                .map_err(|e| format!("microphone unavailable: enumerator: {e}"))?;
-        let (device, id) = get_preferred_endpoint(&enumerator, eCapture)
-            .map_err(|e| format!("microphone unavailable: {e}"))?;
+        let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            .map_err(|e| format!("microphone unavailable: enumerator: {e}"))?;
+        let (device, id) =
+            get_preferred_endpoint(&enumerator, eCapture).map_err(|e| format!("microphone unavailable: {e}"))?;
         let audio_client: IAudioClient = device
             .Activate(CLSCTX_ALL, None)
             .map_err(|e| format!("microphone unavailable: activate: {e}"))?;
@@ -392,8 +393,7 @@ unsafe fn init_wasapi_capture(_shared: &CaptureShared) -> Option<Result<CaptureS
         });
         CoTaskMemFree(Some(pwfx.cast()));
         let fmt = init_res?;
-        let ev = CreateEventW(None, false, false, None)
-            .map_err(|e| format!("microphone unavailable: event: {e}"))?;
+        let ev = CreateEventW(None, false, false, None).map_err(|e| format!("microphone unavailable: event: {e}"))?;
         if let Err(e) = audio_client.SetEventHandle(ev) {
             let _ = CloseHandle(ev);
             return Err(format!("microphone unavailable: event handle: {e}"));
@@ -434,9 +434,7 @@ fn pcm16_peak_and_rms(pcm: &[u8]) -> (i16, i32) {
         sum_sq += (a as u64) * (a as u64);
         count += 1;
     }
-    let rms = sum_sq
-        .checked_div(count)
-        .map_or(0, |mean| (mean as f64).sqrt() as i32);
+    let rms = sum_sq.checked_div(count).map_or(0, |mean| (mean as f64).sqrt() as i32);
     (peak.min(i16::MAX as i32) as i16, rms)
 }
 
@@ -559,11 +557,7 @@ impl SharedAudioPipeline {
     }
 
     pub fn make_backend(&self) -> WinAudio {
-        WinAudio::with_shared(
-            self.renderer.clone(),
-            self.speech.clone(),
-            self.mic_level_bits.clone(),
-        )
+        WinAudio::with_shared(self.renderer.clone(), self.speech.clone(), self.mic_level_bits.clone())
     }
 }
 
@@ -807,13 +801,8 @@ fn run_render_thread(shared: Arc<RenderShared>) {
         if chunk.is_empty() {
             continue;
         }
-        let rendered = audio_pcm::resample_24k_mono_to_render_continuous(
-            &chunk,
-            fmt,
-            &mut phase,
-            &mut prev_sample,
-            has_prev,
-        );
+        let rendered =
+            audio_pcm::resample_24k_mono_to_render_continuous(&chunk, fmt, &mut phase, &mut prev_sample, has_prev);
         has_prev = true;
         let mut offset = 0usize;
         let total_frames = rendered.len() / align;
@@ -885,9 +874,8 @@ unsafe fn init_wasapi_render() -> Result<(IAudioClient, IAudioRenderClient, PcmF
         CoTaskMemFree(Some(pwfx.cast()));
         let fmt = init_res?;
         let buf_frames = audio_client.GetBufferSize().map_err(|e| format!("render buf: {e}"))?;
-        let render_client: IAudioRenderClient = audio_client
-            .GetService()
-            .map_err(|e| format!("render service: {e}"))?;
+        let render_client: IAudioRenderClient =
+            audio_client.GetService().map_err(|e| format!("render service: {e}"))?;
         audio_client.Start().map_err(|e| format!("render start: {e}"))?;
         Ok((audio_client, render_client, fmt, buf_frames, id))
     }
@@ -934,11 +922,7 @@ impl WinAudio {
         }
     }
 
-    fn with_shared(
-        renderer: Arc<VoiceRenderer>,
-        speech: Arc<WinSpeech>,
-        shared_level_bits: Arc<AtomicU32>,
-    ) -> Self {
+    fn with_shared(renderer: Arc<VoiceRenderer>, speech: Arc<WinSpeech>, shared_level_bits: Arc<AtomicU32>) -> Self {
         WinAudio {
             capture: None,
             renderer,
@@ -1103,7 +1087,10 @@ mod tests {
         assert_eq!(out3, tail);
 
         // Speaker echo ALWAYS zeroes and clears both holdover and pre-roll.
-        let loud_echo = [8000i16, -8000].iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>();
+        let loud_echo = [8000i16, -8000]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect::<Vec<_>>();
         let (out4, open4) = gate.process_chunks(vec![loud_echo], true, t0 + Duration::from_millis(450));
         assert!(!open4);
         assert_eq!(out4, vec![0; 4]);

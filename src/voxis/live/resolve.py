@@ -266,9 +266,7 @@ class ProviderGrounder:
         vendor, _, model = spec.partition(":")
         if vendor.lower() not in {"gemini", "google"} or getattr(self, "_config", None) is None:
             return [spec]
-        ordered = [spec] + [
-            f"gemini:{m}" for m in GEMINI_GROUNDER_FALLBACKS if m != model.removeprefix("models/")
-        ]
+        ordered = [spec] + [f"gemini:{m}" for m in GEMINI_GROUNDER_FALLBACKS if m != model.removeprefix("models/")]
         cooldowns = getattr(self, "_cooldown_until", None) or {}
         mono = time.monotonic()
         healthy = [s for s in ordered if cooldowns.get(s, 0.0) <= mono]
@@ -314,14 +312,26 @@ class ProviderGrounder:
                     is_404 = "http 404" in low or "not_found" in low or "no longer available" in low
                     is_rate_or_load = is_timeout or any(
                         tok in low
-                        for tok in ("http 429", "http 503", "quota", "resource_exhausted", "rate limit", "exceeded", "high demand")
+                        for tok in (
+                            "http 429",
+                            "http 503",
+                            "quota",
+                            "resource_exhausted",
+                            "rate limit",
+                            "exceeded",
+                            "high demand",
+                        )
                     )
                     if (is_404 or is_rate_or_load) and cooldowns is not None:
                         cooldowns[cand_spec] = time.monotonic() + (300.0 if is_404 else 60.0)
                         if idx + 1 < len(candidates):
                             break
                     delay = None if is_timeout else blip_delay(exc)
-                    if attempt + 1 < max_attempts and delay is not None and not (is_rate_or_load and idx + 1 < len(candidates)):
+                    if (
+                        attempt + 1 < max_attempts
+                        and delay is not None
+                        and not (is_rate_or_load and idx + 1 < len(candidates))
+                    ):
                         await asyncio.sleep(min(delay, 1.5))
                         continue
                     if idx + 1 < len(candidates) and (is_404 or is_rate_or_load):
@@ -544,14 +554,23 @@ class Resolver:
                 async with asyncio.timeout(8.0):
                     pt = await self.grounder.locate(target, frame)
             except Exception as exc:
-                why = next_step(exc) or str(exc) or (
-                    "timed out waiting for vision grounder" if isinstance(exc, TimeoutError) else type(exc).__name__
+                why = (
+                    next_step(exc)
+                    or str(exc)
+                    or (
+                        "timed out waiting for vision grounder" if isinstance(exc, TimeoutError) else type(exc).__name__
+                    )
                 )
                 low = f"{exc} {why}".lower()
-                if any(tok in low for tok in ("429", "503", "quota", "resource_exhausted", "rate limit", "exceeded", "high demand")):
+                if any(
+                    tok in low
+                    for tok in ("429", "503", "quota", "resource_exhausted", "rate limit", "exceeded", "high demand")
+                ):
                     self._grounder_cooldown_until = time.monotonic() + 30.0
                 self.last_error = f"grounding failed ({self.grounder.name}): {why[:180]}"
-                print(f"grounding failed ({self.grounder.name}) for {target!r}: {why[:180]}", file=sys.stderr, flush=True)
+                print(
+                    f"grounding failed ({self.grounder.name}) for {target!r}: {why[:180]}", file=sys.stderr, flush=True
+                )
                 pt = None
             if pt:
                 self.stats["grounder"] += 1

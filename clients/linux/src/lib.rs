@@ -285,12 +285,7 @@ mod linux {
                     Err(err) => (None, Some(err)),
                 };
                 Ok(Real {
-                    backends: Backends::new(
-                        Box::new(capture),
-                        ax_backend(atspi),
-                        input,
-                        Box::new(ProcProbe),
-                    ),
+                    backends: Backends::new(Box::new(capture), ax_backend(atspi), input, Box::new(ProcProbe)),
                     target,
                     monitor,
                     monitor_error,
@@ -318,12 +313,7 @@ mod linux {
                     Err(err) => (None, Some(err)),
                 };
                 Ok(Real {
-                    backends: Backends::new(
-                        Box::new(capture),
-                        ax_backend(atspi),
-                        input,
-                        Box::new(ProcProbe),
-                    ),
+                    backends: Backends::new(Box::new(capture), ax_backend(atspi), input, Box::new(ProcProbe)),
                     target,
                     monitor,
                     monitor_error,
@@ -456,10 +446,10 @@ mod tests {
 
     #[test]
     fn a_dry_run_without_a_stop_monitor_keeps_running() {
+        use std::time::Duration;
         use voxis_client_core::safety::Decision;
         use voxis_client_core::transport::{Transport, mem_pair};
         use voxis_client_core::{Client, ClientConfig};
-        use std::time::Duration;
 
         // Wayland without GlobalShortcuts, or a cancelled bind dialog: no monitor.
         for mode in [Mode::DryRun, Mode::Guide] {

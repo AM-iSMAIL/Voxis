@@ -301,10 +301,7 @@ impl WinAx {
                 if parent.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
                     return None;
                 }
-                let name = parent
-                    .CurrentName()
-                    .map(|s| s.to_string())
-                    .unwrap_or_default();
+                let name = parent.CurrentName().map(|s| s.to_string()).unwrap_or_default();
                 let trimmed = name.trim();
                 if !trimmed.is_empty() {
                     return Some(trimmed.to_string());
@@ -433,7 +430,11 @@ impl Accessibility for WinAx {
                 std::thread::sleep(Duration::from_millis(25));
                 use voxis_client_core::backend::Input;
                 let mut inp = input::WinInput::default();
-                inp.post(&[PlannedEvent::Unicode { text: text.clone() }], Mode::Drive, Some(target))?;
+                inp.post(
+                    &[PlannedEvent::Unicode { text: text.clone() }],
+                    Mode::Drive,
+                    Some(target),
+                )?;
             }
         }
         Ok(act.via())

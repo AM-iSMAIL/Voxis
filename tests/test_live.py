@@ -185,7 +185,21 @@ def test_openai_session_update_has_tools_and_vad():
     from voxis.live import TOOLS
 
     s = b.session_update("sys", TOOLS)["session"]
-    assert {t["name"] for t in s["tools"]} == {"act", "find", "check", "verify_state", "nse_market", "say", "task", "draw", "screenshot", "memory", "close_app", "set_volume", "mouse_macro"}
+    assert {t["name"] for t in s["tools"]} == {
+        "act",
+        "find",
+        "check",
+        "verify_state",
+        "nse_market",
+        "say",
+        "task",
+        "draw",
+        "screenshot",
+        "memory",
+        "close_app",
+        "set_volume",
+        "mouse_macro",
+    }
     assert s["audio"]["input"]["turn_detection"]["interrupt_response"] is True
     assert b.prefers_crops and b.max_fps <= 1
 

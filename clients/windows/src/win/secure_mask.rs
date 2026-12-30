@@ -127,17 +127,13 @@ impl UiaCtx {
                 }
                 Err(e) => return Err(format!("CUIAutomation: {e}")),
             };
-            let cache = uia
-                .CreateCacheRequest()
-                .map_err(|e| format!("cache request: {e}"))?;
+            let cache = uia.CreateCacheRequest().map_err(|e| format!("cache request: {e}"))?;
             for prop in [
                 UIA_BoundingRectanglePropertyId,
                 UIA_IsPasswordPropertyId,
                 UIA_IsOffscreenPropertyId,
             ] {
-                cache
-                    .AddProperty(prop)
-                    .map_err(|e| format!("cache property: {e}"))?;
+                cache.AddProperty(prop).map_err(|e| format!("cache property: {e}"))?;
             }
             let pw_cond = uia
                 .CreatePropertyCondition(UIA_IsPasswordPropertyId, &VARIANT::from(true))
@@ -299,15 +295,11 @@ impl SecureMask {
                 let Ok(el) = (unsafe { arr.GetElement(i as i32) }) else {
                     continue;
                 };
-                let offscreen = unsafe { el.CachedIsOffscreen() }
-                    .map(|b| b.as_bool())
-                    .unwrap_or(false);
+                let offscreen = unsafe { el.CachedIsOffscreen() }.map(|b| b.as_bool()).unwrap_or(false);
                 if offscreen {
                     continue;
                 }
-                let is_pw = unsafe { el.CachedIsPassword() }
-                    .map(|b| b.as_bool())
-                    .unwrap_or(false);
+                let is_pw = unsafe { el.CachedIsPassword() }.map(|b| b.as_bool()).unwrap_or(false);
                 if !is_pw {
                     continue;
                 }
